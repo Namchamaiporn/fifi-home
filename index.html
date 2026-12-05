@@ -169,6 +169,9 @@ const R = kind => S.recs.filter(r => r.kind === kind);
 const rec = id => S.recs.find(r => r.id === id);
 const mName = id => S.members.find(m => m.id === id)?.name || '';
 const isAdmin = () => S.me?.role === 'admin';
+const isHelper = () => S.me?.role === 'helper';
+const POSITIONS = ['แม่บ้าน', 'พี่เลี้ยง', 'คนขับรถ', 'คนสวน', 'อื่นๆ'];
+const roleLabel = m => ({ admin: 'ผู้ดูแลบ้าน', member: 'สมาชิก', child: 'เด็ก', helper: 'ผู้ช่วยในบ้าน' }[m.role] || m.role) + (m.role === 'helper' && m.position ? ' · ' + m.position : '');
 async function refresh() { await loadAll(); render(); }
 async function addRec(kind, data) {
   const { error } = await sb.from('records').insert({ household_id: S.hid, kind, data });
@@ -204,7 +207,7 @@ function choreIn(c) { if (!c.data.last_done) return 0; return dayDiff(today(), a
 function maintIn(m) { if (!m.data.last_done) return 0; return dayDiff(today(), addMonths(m.data.last_done, Number(m.data.every_months) || 6)); }
 
 function balances() {
-  const adults = S.members.filter(m => m.role !== 'child');
+  const adults = S.members.filter(m => m.role === 'admin' || m.role === 'member');
   const bal = {}; adults.forEach(m => bal[m.id] = 0);
   R('expense').forEach(r => {
     const d = r.data; if (d.split === 'none' || !adults.length || !d.paid_by) return;
@@ -228,9 +231,9 @@ function balances() {
 
 function alerts() {
   const t = today(), out = [];
-  R('bill').forEach(b => { if (billPaid(b)) return; const d = dayDiff(t, billDue(b)); if (d <= 3) out.push({ lv: d < 0 ? 'r' : 'y', ic: '💡', tx: `${b.data.name} ครบกำหนด${inDays(d)} · ${baht(b.data.amount)}`, tab: 'money' }); });
+  if (!isHelper()) R('bill').forEach(b => { if (billPaid(b)) return; const d = dayDiff(t, billDue(b)); if (d <= 3) out.push({ lv: d < 0 ? 'r' : 'y', ic: '💡', tx: `${b.data.name} ครบกำหนด${inDays(d)} · ${baht(b.data.amount)}`, tab: 'money' }); });
   R('item').forEach(i => { const d = itemDaysLeft(i); if (d !== null && d <= 3) out.push({ lv: d <= 0 ? 'r' : 'y', ic: '🧻', tx: d <= 0 ? `${i.data.name} หมดแล้ว` : `${i.data.name} จะหมดในอีก ${d} วัน`, tab: 'stock' }); });
-  R('chore').forEach(c => { if (choreIn(c) <= 0) out.push({ lv: c.data.assignee === S.me?.id ? 'y' : '', ic: '✅', tx: `${c.data.title}${c.data.assignee ? ' · ' + mName(c.data.assignee) : ''}`, tab: 'chores' }); });
+  R('chore').forEach(c => { if (isHelper() && c.data.assignee !== S.me?.id) return; if (choreIn(c) <= 0) out.push({ lv: c.data.assignee === S.me?.id ? 'y' : '', ic: '✅', tx: `${c.data.title}${c.data.assignee ? ' · ' + mName(c.data.assignee) : ''}`, tab: 'chores' }); });
   R('issue').forEach(x => { if (x.data.status !== 'done') out.push({ lv: x.data.status === 'open' ? 'r' : '', ic: '🔧', tx: `${x.data.title}${x.data.status === 'doing' ? ' · ' + (mName(x.data.assignee) || 'กำลังจัดการ') + ' รับเรื่องแล้ว' : ' · ยังไม่มีคนรับเรื่อง'}`, tab: 'more', sub: 'fix' }); });
   R('appt').forEach(a => { const d = dayDiff(t, a.data.date || t); if (d >= 0 && d <= 1) out.push({ lv: 'y', ic: '📅', tx: `${a.data.title} ${inDays(d)}${a.data.time ? ' ' + a.data.time : ''}${a.data.who_home ? ' · ' + mName(a.data.who_home) + ' อยู่บ้านรอ' : ''}`, tab: 'more', sub: 'appt' }); });
   R('maint').forEach(m => { const d = maintIn(m); if (d <= 14) out.push({ lv: d < 0 ? 'r' : '', ic: '🛠️', tx: `${m.data.title} ถึงรอบ${inDays(d)}`, tab: 'more', sub: 'fix' }); });
@@ -242,7 +245,7 @@ function alerts() {
 const EXP_CATS = ['อาหาร', 'ของใช้', 'บิลบ้าน', 'ซ่อมบำรุง', 'ค่าแรงแม่บ้าน/ช่าง', 'ลูก', 'สัตว์เลี้ยง', 'อื่นๆ'];
 const FORMS = {
   bill: { t: 'บิลประจำเดือน', f: [['name', 'ชื่อบิล เช่น ค่าไฟ ค่าน้ำ ค่าเน็ต', 'text', 1], ['amount', 'ยอดโดยประมาณ (บาท)', 'number'], ['due_day', 'ครบกำหนดทุกวันที่ (1-31)', 'number', 1]] },
-  expense: { t: 'ค่าใช้จ่าย', f: [['title', 'จ่ายค่าอะไร', 'text', 1], ['amount', 'จำนวนเงิน (บาท)', 'number', 1], ['category', 'หมวด', 'select', 0, EXP_CATS], ['paid_by', 'ใครจ่าย', 'member'], ['date', 'วันที่', 'date'], ['split', 'หารกันไหม', 'select', 0, [['all', 'หารกันทุกคน (ไม่รวมเด็ก)'], ['none', 'ไม่ต้องหาร']]]], init: d => { d.date = d.date || today(); d.paid_by = d.paid_by || S.me?.id; d.split = d.split || 'all'; d.category = d.category || 'อื่นๆ'; } },
+  expense: { t: 'ค่าใช้จ่าย', f: [['title', 'จ่ายค่าอะไร', 'text', 1], ['amount', 'จำนวนเงิน (บาท)', 'number', 1], ['category', 'หมวด', 'select', 0, EXP_CATS], ['paid_by', 'ใครจ่าย', 'member'], ['date', 'วันที่', 'date'], ['split', 'หารกันไหม', 'select', 0, [['all', 'หารกันทุกคน (ไม่รวมเด็กและผู้ช่วย)'], ['none', 'ไม่ต้องหาร']]]], init: d => { d.date = d.date || today(); d.paid_by = d.paid_by || S.me?.id; d.split = d.split || 'all'; d.category = d.category || 'อื่นๆ'; } },
   item: { t: 'ของใช้ในบ้าน', f: [['name', 'ชื่อของ เช่น ทิชชู่ น้ำยาล้างจาน', 'text', 1], ['qty', 'ตอนนี้มีอยู่กี่หน่วย', 'number'], ['unit', 'หน่วย เช่น แพ็ก ขวด ถุง', 'text'], ['days_per_unit', '1 หน่วยใช้ได้ประมาณกี่วัน', 'number']], init: d => { d.updated = today(); } },
   shop: { t: 'ของต้องซื้อ', f: [['name', 'ต้องซื้ออะไร', 'text', 1], ['note', 'หมายเหตุ เช่น ยี่ห้อ จำนวน', 'text']], init: d => { d.done = false; d.by = S.me?.id; } },
   chore: { t: 'งานบ้าน', f: [['title', 'งานอะไร เช่น ทิ้งขยะ รดน้ำต้นไม้', 'text', 1], ['assignee', 'ใครรับผิดชอบ', 'member'], ['freq', 'ทำบ่อยแค่ไหน', 'select', 0, Object.entries(FREQ).map(([k, v]) => [k, v[1]])]], init: d => { d.freq = d.freq || 'weekly'; } },
@@ -371,9 +374,11 @@ const TABS = [['home', '🏠', 'หน้าแรก'], ['money', '💰', 'เ�
 function render() {
   if (!S.hh) return;
   const views = { home: vHome, money: vMoney, stock: vStock, chores: vChores, more: vMore };
+  const tabs = isHelper() ? TABS.filter(t => t[0] !== 'money') : TABS;
+  if (!tabs.some(t => t[0] === S.tab)) S.tab = 'home';
   shell(`<div class="top">${fifi(36)}<div class="grow"><h1>${esc(S.hh.name)}</h1></div>${S.me ? `<span class="chip">${esc(S.me.name)}</span>` : ''}</div>
   <main>${views[S.tab]()}</main>
-  <nav class="tabs" aria-label="เมนูหลัก"><div class="in">${TABS.map(([k, ic, l]) => `<button type="button" data-a="tab" data-t="${k}" class="${S.tab === k ? 'on' : ''}"${S.tab === k ? ' aria-current="page"' : ''}><span class="ic">${ic}</span>${l}</button>`).join('')}</div></nav>`);
+  <nav class="tabs" aria-label="เมนูหลัก"><div class="in" style="grid-template-columns:repeat(${tabs.length},1fr)">${tabs.map(([k, ic, l]) => `<button type="button" data-a="tab" data-t="${k}" class="${S.tab === k ? 'on' : ''}"${S.tab === k ? ' aria-current="page"' : ''}><span class="ic">${ic}</span>${l}</button>`).join('')}</div></nav>`);
 }
 
 function sec(title, kind, addLabel = '+ เพิ่ม') { return `<h2>${title}${kind ? `<button class="btn ghost sm" data-a="new" data-k="${kind}">${addLabel}</button>` : ''}</h2>`; }
@@ -385,7 +390,7 @@ function vHome() {
   const mood = !al.length ? 'sleepy' : al.some(a => a.lv === 'r') ? 'alert' : 'happy';
   const msg = !al.length ? 'บ้านเรียบร้อยดี ฟีฟี่ขอพักแป๊บนึงน้า ✨' : `ฟีฟี่ส่องเจอ ${al.length} เรื่องในบ้าน`;
   return `<div class="hero">${fifi(76, mood)}<div><p class="b">${msg}</p><p class="mut">${new Date().toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div></div>
-  <div class="quick"><button class="btn" data-a="new" data-k="issue">🔧 แจ้งเหตุ</button><button class="btn y" data-a="new" data-k="shop">🛒 ของต้องซื้อ</button><button class="btn ghost" data-a="new" data-k="expense">💸 จดค่าใช้จ่าย</button></div>
+  <div class="quick"${isHelper() ? ' style="grid-template-columns:repeat(2,minmax(0,1fr))"' : ''}><button class="btn" data-a="new" data-k="issue">🔧 แจ้งเหตุ</button><button class="btn y" data-a="new" data-k="shop">🛒 ของต้องซื้อ</button>${isHelper() ? '' : '<button class="btn ghost" data-a="new" data-k="expense">💸 จดค่าใช้จ่าย</button>'}</div>
   <h2>ฟีฟี่ส่องให้แล้ว</h2>
   ${al.length ? al.map(a => `<button class="alert ${a.lv}" data-a="go" data-t="${a.tab}" data-s="${a.sub || ''}"><span style="font-size:20px">${a.ic}</span><span class="grow">${esc(a.tx)}</span><span class="mut">›</span></button>`).join('') : empty('ไม่มีอะไรต้องจัดการตอนนี้')}`;
 }
@@ -422,6 +427,7 @@ function vStock() {
 
 function vChores() {
   let list = R('chore');
+  if (isHelper() && S.choreMine === false && !S.choreTouched) S.choreMine = true;
   if (S.choreMine) list = list.filter(c => c.data.assignee === S.me?.id);
   list.sort((a, b) => choreIn(a) - choreIn(b));
   return `<div class="seg" style="margin-top:12px"><button class="btn sm ${S.choreMine ? 'ghost' : ''}" data-a="choreFilter" data-v="0">ทุกคน</button><button class="btn sm ${S.choreMine ? '' : 'ghost'}" data-a="choreFilter" data-v="1">ของฉัน</button></div>
@@ -430,9 +436,11 @@ function vChores() {
 }
 
 function vMore() {
+  if (S.sub === 'vault' && isHelper()) S.sub = null;
   if (S.sub) return `<button class="btn ghost sm" style="margin-top:10px" data-a="sub" data-s="">‹ กลับ</button>` + ({ fix: vFix, appt: vAppt, people: vPeople, vault: vVault, settings: vSettings }[S.sub] || (() => ''))();
   const T = [['fix', '🔧', 'แจ้งเหตุและซ่อม', 'ของเสีย ซ่อม ดูแลตามรอบ'], ['appt', '📅', 'นัดหมาย', 'แม่บ้าน ช่าง และนัดอื่นๆ'], ['people', '👨‍👩‍👧', 'คนในบ้าน', 'สมาชิก เชิญเข้าบ้าน เบอร์ติดต่อ'], ['vault', '📒', 'คลังข้อมูลบ้าน', 'Wi-Fi ประกัน เบอร์ฉุกเฉิน'], ['settings', '⚙️', 'ตั้งค่า', 'ชื่อ ออกจากระบบ']];
-  return `<h2>เพิ่มเติม</h2><div class="tiles">${T.map(([k, ic, t, d]) => `<button class="tile" data-a="sub" data-s="${k}"><div class="ic">${ic}</div><p class="b" style="margin-top:6px">${t}</p><p class="mut">${d}</p></button>`).join('')}</div>`;
+  const tiles = isHelper() ? T.filter(t => t[0] !== 'vault') : T;
+  return `<h2>เพิ่มเติม</h2><div class="tiles">${tiles.map(([k, ic, t, d]) => `<button class="tile" data-a="sub" data-s="${k}"><div class="ic">${ic}</div><p class="b" style="margin-top:6px">${t}</p><p class="mut">${d}</p></button>`).join('')}</div>`;
 }
 
 function vFix() {
@@ -456,12 +464,11 @@ function vAppt() {
 
 function inviteLink() { return `${location.origin}${location.pathname}#join=${S.hh.invite_code}`; }
 function vPeople() {
-  const roleTx = { admin: 'ผู้ดูแลบ้าน', member: 'สมาชิก', child: 'เด็ก' };
   const contacts = R('contact').sort((a, b) => (a.data.type || '').localeCompare(b.data.type || ''));
-  return `<h2>สมาชิกในบ้าน${isAdmin() ? '<button class="btn ghost sm" data-a="memberNew">+ เพิ่มคนไม่มีมือถือ</button>' : ''}</h2>
-  ${S.members.map(m => `<div class="card row"><div class="grow"><p class="b">${esc(m.name)}${m.user_id === S.uid ? ' (ฉัน)' : ''}</p><p class="mut">${roleTx[m.role]}${m.user_id ? '' : ' · ไม่มีบัญชี'}</p></div>${isAdmin() ? `<button class="icon" data-a="memberEdit" data-id="${m.id}" aria-label="แก้ไขสมาชิก">✎</button>` : ''}</div>`).join('')}
-  <div class="card" style="background:#FFFCEB;border-color:#F3DC7A"><p class="b">ชวนคนในบ้านมาใช้ด้วยกัน</p><p class="mut" style="margin:4px 0 10px">ส่งลิงก์นี้ให้คนในบ้าน กดแล้วสมัครด้วยอีเมลก็เข้าบ้านได้เลย · รหัสเชิญ <b>${esc(S.hh.invite_code)}</b></p>
-  <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-a="inviteLine">ส่งทาง LINE</button><button class="btn ghost sm" data-a="inviteCopy">คัดลอกลิงก์</button>${navigator.share ? '<button class="btn ghost sm" data-a="inviteShare">แชร์</button>' : ''}</div></div>
+  return `<h2>สมาชิกในบ้าน${isAdmin() ? '<button class="btn ghost sm" data-a="memberNew">+ เพิ่มคนไม่มีบัญชี</button>' : ''}</h2>
+  ${S.members.map(m => `<div class="card row"><div class="grow"><p class="b">${esc(m.name)}${m.user_id === S.uid ? ' (ฉัน)' : ''}</p><p class="mut">${esc(roleLabel(m))}${m.user_id ? '' : ' · ไม่มีบัญชี'}</p></div>${isAdmin() ? `<button class="icon" data-a="memberEdit" data-id="${m.id}" aria-label="แก้ไขสมาชิก">✎</button>` : ''}</div>`).join('')}
+  ${isHelper() ? '' : `<div class="card" style="background:#FFFCEB;border-color:#F3DC7A"><p class="b">ชวนคนในบ้านมาใช้ด้วยกัน</p><p class="mut" style="margin:4px 0 10px">ส่งลิงก์นี้ให้คนในบ้าน กดแล้วสมัครด้วยอีเมลก็เข้าบ้านได้เลย · รหัสเชิญ <b>${esc(S.hh.invite_code)}</b></p>
+  <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-a="inviteLine">ส่งทาง LINE</button><button class="btn ghost sm" data-a="inviteCopy">คัดลอกลิงก์</button>${navigator.share ? '<button class="btn ghost sm" data-a="inviteShare">แชร์</button>' : ''}</div><p class="mut" style="margin-top:8px">ผู้ช่วยในบ้าน: ให้เข้าด้วยลิงก์นี้ แล้วผู้ดูแลบ้านกด ✎ ที่ชื่อเพื่อเปลี่ยนเป็นผู้ช่วยในบ้าน</p></div>`}
   ${sec('เบอร์ติดต่อ แม่บ้าน ช่าง ฯลฯ', 'contact')}
   ${contacts.length ? contacts.map(c => `<div class="card row"><div class="grow"><p class="b">${esc(c.data.name)} <span class="chip">${esc(c.data.type)}</span></p><p class="mut">${esc(c.data.note || '')}</p></div>${c.data.phone ? `<a class="btn sm" href="tel:${esc(String(c.data.phone).replace(/[^\d+]/g, ''))}">โทร</a>` : ''}${editBtn('contact', c.id)}</div>`).join('') : empty('เพิ่มเบอร์แม่บ้าน ช่างไฟ ช่างแอร์ ไว้ที่เดียว')}`;
 }
@@ -482,16 +489,20 @@ function vSettings() {
 
 function openMemberForm(id) {
   const m = id ? S.members.find(x => x.id === id) : null;
-  const roles = [['member', 'สมาชิก'], ['child', 'เด็ก (ไม่ร่วมหารค่าใช้จ่าย)'], ['admin', 'ผู้ดูแลบ้าน']];
-  openDialog(`<h2 style="margin-top:0">${m ? 'แก้ไขสมาชิก' : 'เพิ่มสมาชิกที่ไม่มีมือถือ'}</h2>${field(['name', 'ชื่อเล่น', 'text', 1], m?.name || '')}${field(['role', 'บทบาท', 'select', 0, roles], m?.role || 'child')}
+  const roles = [['member', 'สมาชิก (ร่วมหาร)'], ['child', 'เด็ก'], ['helper', 'ผู้ช่วยในบ้าน'], ['admin', 'ผู้ดูแลบ้าน']];
+  openDialog(`<h2 style="margin-top:0">${m ? 'แก้ไขสมาชิก' : 'เพิ่มสมาชิกที่ไม่มีบัญชี'}</h2>${field(['name', 'ชื่อเล่น', 'text', 1], m?.name || '')}${field(['role', 'บทบาท', 'select', 0, roles], m?.role || 'child')}<div id="posWrap">${field(['position', 'ตำแหน่ง', 'select', 0, POSITIONS], m?.position || 'แม่บ้าน')}<p class="mut" style="margin-top:6px">ผู้ช่วยในบ้านเห็นแค่งานบ้าน ของใช้ แจ้งเหตุ นัดหมาย และเบอร์ติดต่อ ไม่เห็นเรื่องเงินและคลังข้อมูลบ้าน</p></div>
   <div class="row" style="margin-top:18px">${m && m.user_id !== S.uid ? '<button class="btn red" type="submit" value="del">ลบ</button>' : ''}<span class="grow"></span><button class="btn ghost" type="button" data-close>ยกเลิก</button><button class="btn" type="submit" value="save">บันทึก</button></div>`, async (fd, sub) => {
     let error;
     if (sub?.value === 'del') { if (!confirm('ลบสมาชิกคนนี้ออกจากบ้านใช่ไหม')) return false; ({ error } = await sb.from('members').delete().eq('id', id)); }
-    else if (m) ({ error } = await sb.from('members').update({ name: fd.get('name').trim(), role: fd.get('role') }).eq('id', id));
-    else ({ error } = await sb.from('members').insert({ household_id: S.hid, name: fd.get('name').trim(), role: fd.get('role') }));
+    else {
+      const row = { name: fd.get('name').trim(), role: fd.get('role'), position: fd.get('role') === 'helper' ? fd.get('position') : null };
+      if (m) ({ error } = await sb.from('members').update(row).eq('id', id));
+      else ({ error } = await sb.from('members').insert({ household_id: S.hid, ...row }));
+    }
     if (error) { toast(error.message); return false; }
     await refresh();
   });
+  const sel = $('#f_role'), wrap = $('#posWrap'); const sync = () => wrap.style.display = sel.value === 'helper' ? '' : 'none'; sel.onchange = sync; sync();
 }
 
 /* ============ actions ============ */
@@ -529,13 +540,13 @@ const ACT = {
     await refresh(); toast('อัปเดตสต็อกแล้ว');
   },
   async itemUse(d) { const i = rec(d.id); if (!i) return; await patch(i.id, { qty: Math.max(0, itemQtyNow(i) - 1), updated: today() }); },
-  choreFilter: d => { S.choreMine = d.v === '1'; render(); },
+  choreFilter: d => { S.choreMine = d.v === '1'; S.choreTouched = true; render(); },
   async choreDone(d) { const c = rec(d.id); if (!c) return; await patch(c.id, { last_done: today(), count: (Number(c.data.count) || 0) + 1 }); toast('เก่งมาก! ฟีฟี่เรืองแสงดีใจด้วย ✨'); },
   issueTake: d => patch(d.id, { status: 'doing', assignee: S.me?.id }),
   async issueDone(d) {
     const x = rec(d.id); if (!x) return;
-    const v = prompt('เสียค่าใช้จ่ายเท่าไหร่ (ถ้าไม่เสียให้ใส่ 0)', '0'); if (v === null) return;
-    const cost = Number(v) || 0;
+    let cost = 0;
+    if (!isHelper()) { const v = prompt('เสียค่าใช้จ่ายเท่าไหร่ (ถ้าไม่เสียให้ใส่ 0)', '0'); if (v === null) return; cost = Number(v) || 0; }
     await setRec(x.id, { ...x.data, status: 'done', done_date: today(), cost, assignee: x.data.assignee || S.me?.id });
     if (cost > 0) await addRec('expense', { title: 'ซ่อม: ' + x.data.title, amount: cost, category: 'ซ่อมบำรุง', paid_by: S.me?.id, date: today(), split: 'all' });
     await refresh(); toast(cost > 0 ? 'ปิดเรื่องแล้ว และลงค่าซ่อมในหมวดเงินให้ด้วย' : 'ปิดเรื่องแล้ว ✨');
