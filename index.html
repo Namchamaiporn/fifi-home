@@ -111,13 +111,14 @@ function fifi(size = 64, mood = 'happy') {
 let sb = null, started = false, rtTimer = null;
 const S = { uid: null, email: '', hid: null, hh: null, me: null, members: [], recs: [], tab: 'home', sub: null, choreMine: false };
 
+const CFG = { url: 'https://gznntexjodxxzrhmhpas.supabase.co', key: 'sb_publishable_NtpN3VCRmsXwFjL4zABKmw_ZttHhPv2' };
 function readHash() {
   const h = new URLSearchParams(location.hash.slice(1));
-  if (h.get('u') && h.get('k')) localStorage.setItem('fifi.cfg', JSON.stringify({ url: h.get('u'), key: h.get('k') }));
   if (h.get('join')) sessionStorage.setItem('fifi.join', h.get('join'));
-  if (h.has('u') || h.has('join')) history.replaceState(null, '', location.pathname + location.search);
+  localStorage.removeItem('fifi.cfg');
+  if (h.has('join') || location.search) history.replaceState(null, '', location.pathname);
 }
-const getCfg = () => { try { return JSON.parse(localStorage.getItem('fifi.cfg')); } catch { return null; } };
+const getCfg = () => CFG;
 
 async function boot() {
   readHash();
@@ -305,7 +306,6 @@ function renderSetup() {
 
 function renderLogin(mode = 'in') {
   const up = mode === 'up';
-  const host = (getCfg()?.url || '').replace(/^https?:\/\//, '');
   shell(`<div class="center stack">${fifi(120)}<h1>สวัสดี ฟีฟี่เองน้า</h1>
   <p class="mut">${up ? 'สมัครครั้งเดียว ใช้อีเมลกับรหัสผ่านที่จำง่ายของคุณ' : 'เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน'}</p>
   <div class="seg" style="justify-content:center"><button type="button" class="btn sm ${up ? 'ghost' : ''}" id="mIn">เข้าสู่ระบบ</button><button type="button" class="btn sm ${up ? '' : 'ghost'}" id="mUp">สมัครใหม่</button></div>
@@ -314,12 +314,10 @@ function renderLogin(mode = 'in') {
   ${up ? '<label for="pw2">พิมพ์รหัสผ่านอีกครั้ง</label><input id="pw2" name="password2" type="password" minlength="6" autocomplete="new-password" autocapitalize="none" autocorrect="off" required>' : ''}
   <label style="display:flex;align-items:center;gap:8px;font-weight:400;color:var(--ink)"><input type="checkbox" id="showPw" style="width:auto"> แสดงรหัสผ่าน</label>
   <button class="btn wide" style="margin-top:16px" type="submit">${up ? 'สมัครและเข้าบ้าน' : 'เข้าบ้าน'}</button></form>
-  <p class="mut">เชื่อมต่อกับ ${esc(host)}</p>
-  <button type="button" class="btn ghost sm" id="resetCfg">ตั้งค่าการเชื่อมต่อใหม่</button></div>`);
+</div>`);
   $('#mIn').onclick = () => renderLogin('in');
   $('#mUp').onclick = () => renderLogin('up');
   $('#showPw').onchange = e => document.querySelectorAll('#pw,#pw2').forEach(i => i.type = e.target.checked ? 'text' : 'password');
-  $('#resetCfg').onclick = () => { if (confirm('ล้าง Project URL และ key ที่ใส่ไว้ แล้วตั้งค่าใหม่ใช่ไหม')) { localStorage.removeItem('fifi.cfg'); location.reload(); } };
   $('#loginForm').addEventListener('submit', async e => {
     e.preventDefault(); const fd = new FormData(e.target), btn = e.target.querySelector('button[type=submit]');
     const email = fd.get('email').trim().toLowerCase(), password = fd.get('password');
@@ -334,7 +332,7 @@ function renderLogin(mode = 'in') {
       const m = String(error.message || error);
       if (/invalid login credentials/i.test(m)) return toast('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
       if (/already registered/i.test(m)) return toast('อีเมลนี้สมัครแล้ว กดเข้าสู่ระบบแทน');
-      if (/invalid api key|fetch|network|load failed/i.test(m)) return toast('เชื่อมต่อ Supabase ไม่ได้ ตรวจ Project URL และ key ด้วยปุ่มตั้งค่าการเชื่อมต่อใหม่');
+      if (/invalid api key|fetch|network|load failed/i.test(m)) return toast('เชื่อมต่อไม่ได้ ลองเช็กอินเทอร์เน็ตแล้วกดอีกครั้ง');
       return toast('ไม่สำเร็จ: ' + m);
     }
     if (!data.session) return renderMsg('เช็กอีเมลก่อนนะ', 'ระบบส่งลิงก์ยืนยันไปที่อีเมลแล้ว กดยืนยันแล้วกลับมาเข้าสู่ระบบอีกครั้ง');
@@ -456,7 +454,7 @@ function vAppt() {
   return `${sec('นัดหมายที่จะถึง', 'appt')}${up.length ? up.map(a => row(a, false)).join('') : empty('ยังไม่มีนัด')}${past.length ? `<h2>ผ่านไปแล้ว</h2>${past.map(a => row(a, true)).join('')}` : ''}`;
 }
 
-function inviteLink() { const c = getCfg(); return `${location.origin}${location.pathname}#join=${S.hh.invite_code}&u=${encodeURIComponent(c.url)}&k=${encodeURIComponent(c.key)}`; }
+function inviteLink() { return `${location.origin}${location.pathname}#join=${S.hh.invite_code}`; }
 function vPeople() {
   const roleTx = { admin: 'ผู้ดูแลบ้าน', member: 'สมาชิก', child: 'เด็ก' };
   const contacts = R('contact').sort((a, b) => (a.data.type || '').localeCompare(b.data.type || ''));
