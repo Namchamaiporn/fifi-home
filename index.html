@@ -114,7 +114,7 @@ const S = { uid: null, email: '', hid: null, hh: null, me: null, members: [], re
 const CFG = { url: 'https://gznntexjodxxzrhmhpas.supabase.co', key: 'sb_publishable_NtpN3VCRmsXwFjL4zABKmw_ZttHhPv2' };
 function readHash() {
   const h = new URLSearchParams(location.hash.slice(1));
-  if (h.get('join')) sessionStorage.setItem('fifi.join', h.get('join'));
+  if (h.get('join')) { sessionStorage.setItem('fifi.join', h.get('join')); sessionStorage.setItem('fifi.helper', h.get('helper') === '1' ? '1' : ''); }
   localStorage.removeItem('fifi.cfg');
   if (h.has('join') || location.search) history.replaceState(null, '', location.pathname);
 }
@@ -344,11 +344,12 @@ function renderLogin(mode = 'in') {
 }
 
 function renderOnboard() {
-  const code = sessionStorage.getItem('fifi.join') || '';
-  shell(`<div class="center stack">${fifi(110)}<h1>${code ? 'เข้าร่วมบ้าน' : 'เริ่มต้นบ้านของเรา'}</h1>
+  const code = sessionStorage.getItem('fifi.join') || '', asHelper = !!sessionStorage.getItem('fifi.helper');
+  shell(`<div class="center stack">${fifi(110)}<h1>${asHelper ? 'เข้าบ้านในฐานะผู้ช่วยในบ้าน' : code ? 'เข้าร่วมบ้าน' : 'เริ่มต้นบ้านของเรา'}</h1>
   <form class="card" id="joinForm"><p class="b">เข้าบ้านด้วยรหัสเชิญ</p>
     <label for="jc">รหัสเชิญ 6 ตัว</label><input id="jc" name="code" value="${esc(code)}" required style="text-transform:uppercase">
     <label for="jn">ชื่อเล่นของคุณ</label><input id="jn" name="name" required>
+    ${asHelper ? field(['position', 'ตำแหน่ง', 'select', 0, POSITIONS], 'แม่บ้าน') : ''}
     <button class="btn wide" style="margin-top:16px" type="submit">เข้าบ้าน</button></form>
   ${code ? '' : `<form class="card" id="newForm"><p class="b">หรือสร้างบ้านใหม่ (สำหรับเจ้าของบ้าน)</p>
     <label for="nh">ชื่อบ้าน</label><input id="nh" name="home" placeholder="เช่น บ้านเรา" required>
@@ -356,9 +357,9 @@ function renderOnboard() {
     <button class="btn y wide" style="margin-top:16px" type="submit">สร้างบ้าน</button></form>`}</div>`);
   $('#joinForm').addEventListener('submit', async e => {
     e.preventDefault(); const fd = new FormData(e.target);
-    const { error } = await sb.rpc('join_household', { p_code: fd.get('code'), p_name: fd.get('name').trim() });
+    const { error } = await sb.rpc('join_household', { p_code: fd.get('code'), p_name: fd.get('name').trim(), p_position: fd.get('position') || null });
     if (error) return toast('รหัสเชิญไม่ถูกต้อง');
-    sessionStorage.removeItem('fifi.join'); started = false; const { data: { session } } = await sb.auth.getSession(); start(session);
+    sessionStorage.removeItem('fifi.join'); sessionStorage.removeItem('fifi.helper'); started = false; const { data: { session } } = await sb.auth.getSession(); start(session);
   });
   $('#newForm')?.addEventListener('submit', async e => {
     e.preventDefault(); const fd = new FormData(e.target);
@@ -462,13 +463,15 @@ function vAppt() {
   return `${sec('นัดหมายที่จะถึง', 'appt')}${up.length ? up.map(a => row(a, false)).join('') : empty('ยังไม่มีนัด')}${past.length ? `<h2>ผ่านไปแล้ว</h2>${past.map(a => row(a, true)).join('')}` : ''}`;
 }
 
-function inviteLink() { return `${location.origin}${location.pathname}#join=${S.hh.invite_code}`; }
+function inviteLink(helper) { return helper ? `${location.origin}${location.pathname}#join=${S.hh.helper_code}&helper=1` : `${location.origin}${location.pathname}#join=${S.hh.invite_code}`; }
 function vPeople() {
   const contacts = R('contact').sort((a, b) => (a.data.type || '').localeCompare(b.data.type || ''));
   return `<h2>สมาชิกในบ้าน${isAdmin() ? '<button class="btn ghost sm" data-a="memberNew">+ เพิ่มคนไม่มีบัญชี</button>' : ''}</h2>
   ${S.members.map(m => `<div class="card row"><div class="grow"><p class="b">${esc(m.name)}${m.user_id === S.uid ? ' (ฉัน)' : ''}</p><p class="mut">${esc(roleLabel(m))}${m.user_id ? '' : ' · ไม่มีบัญชี'}</p></div>${isAdmin() ? `<button class="icon" data-a="memberEdit" data-id="${m.id}" aria-label="แก้ไขสมาชิก">✎</button>` : ''}</div>`).join('')}
   ${isHelper() ? '' : `<div class="card" style="background:#FFFCEB;border-color:#F3DC7A"><p class="b">ชวนคนในบ้านมาใช้ด้วยกัน</p><p class="mut" style="margin:4px 0 10px">ส่งลิงก์นี้ให้คนในบ้าน กดแล้วสมัครด้วยอีเมลก็เข้าบ้านได้เลย · รหัสเชิญ <b>${esc(S.hh.invite_code)}</b></p>
-  <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-a="inviteLine">ส่งทาง LINE</button><button class="btn ghost sm" data-a="inviteCopy">คัดลอกลิงก์</button>${navigator.share ? '<button class="btn ghost sm" data-a="inviteShare">แชร์</button>' : ''}</div><p class="mut" style="margin-top:8px">ผู้ช่วยในบ้าน: ให้เข้าด้วยลิงก์นี้ แล้วผู้ดูแลบ้านกด ✎ ที่ชื่อเพื่อเปลี่ยนเป็นผู้ช่วยในบ้าน</p></div>`}
+  <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-a="inviteLine">ส่งทาง LINE</button><button class="btn ghost sm" data-a="inviteCopy">คัดลอกลิงก์</button>${navigator.share ? '<button class="btn ghost sm" data-a="inviteShare">แชร์</button>' : ''}</div></div>
+  ${isAdmin() && S.hh.helper_code ? `<div class="card" style="background:#EAF7EC"><p class="b">ชวนผู้ช่วยในบ้าน</p><p class="mut" style="margin:4px 0 10px">สำหรับแม่บ้าน พี่เลี้ยง คนขับรถ เข้าแล้วเป็นผู้ช่วยในบ้านทันที เห็นแค่งาน ของใช้ แจ้งเหตุ และนัดหมาย · รหัส <b>${esc(S.hh.helper_code)}</b></p>
+  <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-a="inviteLine" data-h="1">ส่งทาง LINE</button><button class="btn ghost sm" data-a="inviteCopy" data-h="1">คัดลอกลิงก์</button></div></div>` : ''}`}
   ${sec('เบอร์ติดต่อ แม่บ้าน ช่าง ฯลฯ', 'contact')}
   ${contacts.length ? contacts.map(c => `<div class="card row"><div class="grow"><p class="b">${esc(c.data.name)} <span class="chip">${esc(c.data.type)}</span></p><p class="mut">${esc(c.data.note || '')}</p></div>${c.data.phone ? `<a class="btn sm" href="tel:${esc(String(c.data.phone).replace(/[^\d+]/g, ''))}">โทร</a>` : ''}${editBtn('contact', c.id)}</div>`).join('') : empty('เพิ่มเบอร์แม่บ้าน ช่างไฟ ช่างแอร์ ไว้ที่เดียว')}`;
 }
@@ -554,8 +557,8 @@ const ACT = {
   maintDone: d => patch(d.id, { last_done: today() }),
   memberNew: () => openMemberForm(null),
   memberEdit: d => openMemberForm(d.id),
-  inviteLine: () => { const t = `มาใช้แอป Fifi Home ดูแลบ้าน${S.hh.name}ด้วยกันนะ 🪲✨\n${inviteLink()}`; location.href = 'https://line.me/R/msg/text/?' + encodeURIComponent(t); },
-  async inviteCopy() { try { await navigator.clipboard.writeText(inviteLink()); toast('คัดลอกลิงก์แล้ว'); } catch { prompt('คัดลอกลิงก์นี้', inviteLink()); } },
+  inviteLine: d => { const h = d.h === '1'; const t = h ? `ลิงก์เข้าแอป Fifi Home ของบ้าน${S.hh.name} สำหรับผู้ช่วยในบ้าน 🪲\nกดลิงก์ สมัครด้วยอีเมล แล้วเลือกตำแหน่งได้เลย\n${inviteLink(true)}` : `มาใช้แอป Fifi Home ดูแลบ้าน${S.hh.name}ด้วยกันนะ 🪲✨\n${inviteLink()}`; location.href = 'https://line.me/R/msg/text/?' + encodeURIComponent(t); },
+  async inviteCopy(d) { const l = inviteLink(d.h === '1'); try { await navigator.clipboard.writeText(l); toast('คัดลอกลิงก์แล้ว'); } catch { prompt('คัดลอกลิงก์นี้', l); } },
   inviteShare: () => navigator.share({ title: 'Fifi Home', text: `มาใช้แอป Fifi Home ดูแลบ้าน${S.hh.name}ด้วยกันนะ`, url: inviteLink() }).catch(() => {}),
   async rename() { const v = prompt('ชื่อเล่นใหม่', S.me?.name || ''); if (!v) return; const { error } = await sb.rpc('rename_me', { p_household: S.hid, p_name: v.trim() }); if (error) return toast(error.message); await refresh(); },
   async hhRename() { const v = prompt('ชื่อบ้านใหม่', S.hh.name); if (!v) return; const { error } = await sb.from('households').update({ name: v.trim() }).eq('id', S.hid); if (error) return toast(error.message); await refresh(); },
