@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2E8B3D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fifi Home">
+<title>Fifi Home</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--g:#2E8B3D;--gd:#23702F;--y:#FFD84D;--yl:#FFF3B0;--gl:#EAF7EC;--bg:#FFFDF7;--ink:#33413A;--mut:#5A695F;--line:#D5ECD8;--red:#B03A0E}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Mali',system-ui,sans-serif;font-size:16px;-webkit-tap-highlight-color:transparent}
+.app{max-width:560px;margin:0 auto;min-height:100vh;padding:0 16px calc(100px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 0 4px}
+h1{font-size:22px;margin:0;color:var(--gd)}
+h2{font-size:18px;margin:22px 0 10px;color:var(--gd);display:flex;justify-content:space-between;align-items:center;gap:8px}
+p{margin:0}
+.card{background:#fff;border:2px solid var(--line);border-radius:20px;padding:12px 14px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px}
+.grow{flex:1;min-width:0}
+.mut{color:var(--mut);font-size:14px}
+.b{font-weight:700}
+.btn{font:inherit;font-weight:700;border:none;border-radius:999px;padding:10px 18px;min-height:44px;background:var(--g);color:#fff;cursor:pointer;white-space:nowrap}
+.btn.y{background:var(--y);color:#3B3200}
+.btn.ghost{background:var(--gl);color:var(--gd)}
+.btn.red{background:#FDE8E1;color:var(--red)}
+.btn.sm{min-height:36px;padding:6px 14px;font-size:14px}
+.btn.wide{width:100%}
+.icon{font:inherit;border:none;background:var(--gl);color:var(--gd);border-radius:999px;width:36px;height:36px;font-size:16px;cursor:pointer;flex:none}
+.chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;background:var(--gl);color:var(--gd)}
+.chip.y{background:var(--yl);color:#5A4A00}
+.chip.r{background:#FDE8E1;color:var(--red)}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.tabs .in{display:grid;grid-template-columns:repeat(5,1fr);width:100%;max-width:560px}
+.tabs button{font:inherit;font-size:12px;background:none;border:none;padding:8px 0;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;cursor:pointer}
+.tabs button.on{color:var(--gd);font-weight:700}
+.tabs .ic{font-size:22px;line-height:1}
+input,select,textarea{font:inherit;width:100%;padding:11px 12px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink)}
+textarea{min-height:110px}
+label{display:block;font-size:14px;font-weight:700;color:var(--gd);margin:12px 0 6px}
+dialog{border:none;border-radius:24px;padding:20px;width:min(520px,calc(100% - 24px));max-height:88vh;overflow:auto;color:var(--ink)}
+dialog::backdrop{background:rgba(20,40,25,.35)}
+.alert{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:#fff;border:2px solid var(--line);margin-bottom:8px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.alert.r{border-color:#F2BBA6;background:#FFF6F2}
+.alert.y{border-color:#F3DC7A;background:#FFFCEB}
+.bar{height:8px;border-radius:8px;background:var(--gl);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--y)}
+.bar i.r{background:#F08A5D}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:50;max-width:90%}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{font:inherit;text-align:left;background:#fff;border:2px solid var(--line);border-radius:20px;padding:16px;cursor:pointer;color:inherit;min-height:96px}
+.tile .ic{font-size:26px}
+.hero{display:flex;align-items:center;gap:12px;background:#fff;border:2px solid var(--line);border-radius:24px;padding:10px 16px;margin:8px 0 14px}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.quick .btn{white-space:normal;padding:10px 8px;font-size:14px;border-radius:18px;min-height:52px}
+.done{text-decoration:line-through;color:var(--mut)}
+.center{max-width:420px;margin:0 auto;padding:40px 4px;text-align:center}
+.center .card{text-align:left}
+.stack>*+*{margin-top:10px}
+details summary{cursor:pointer;font-weight:700;list-style:none}
+details summary::-webkit-details-marker{display:none}
+.pre{white-space:pre-wrap;margin-top:8px;font-size:15px}
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.empty{text-align:center;color:var(--mut);padding:14px;font-size:14px}
+a{color:var(--gd)}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<dialog id="dlg"></dialog>
+<script>
+'use strict';
+/* ============ helpers ============ */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const fmtD = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => fmtD(new Date());
+const toDate = s => new Date(s + 'T00:00:00');
+const dayDiff = (a, b) => Math.round((toDate(b) - toDate(a)) / 864e5);
+const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return fmtD(d); };
+const addMonths = (s, n) => { const d = toDate(s); d.setMonth(d.getMonth() + n); return fmtD(d); };
+const monthKey = () => today().slice(0, 7);
+const baht = n => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 }) + ' ฿';
+const thDate = s => s ? toDate(s).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) : '';
+const inDays = d => d < 0 ? `เลยมา ${-d} วัน` : d === 0 ? 'วันนี้' : d === 1 ? 'พรุ่งนี้' : `อีก ${d} วัน`;
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+
+function fifi(size = 64, mood = 'happy') {
+  const glow = mood === 'sleepy'
+    ? '<circle cx="60" cy="100" r="22" fill="#FFF3B0" stroke="none" opacity=".45"/>'
+    : `<circle cx="60" cy="100" r="${mood === 'party' ? 34 : 27}" fill="#FFF3B0" stroke="none" opacity=".85"/>`;
+  const tail = mood === 'sleepy' ? '#FFF3B0' : '#FFD84D';
+  const face = {
+    happy: '<circle cx="49" cy="46" r="3.5" fill="#2E8B3D" stroke="none"/><circle cx="71" cy="46" r="3.5" fill="#2E8B3D" stroke="none"/><path d="M50 58 Q60 67 70 57"/>',
+    alert: '<circle cx="48" cy="46" r="5.5" fill="#fff"/><circle cx="72" cy="46" r="5.5" fill="#fff"/><circle cx="48" cy="46" r="2.2" fill="#2E8B3D" stroke="none"/><circle cx="72" cy="46" r="2.2" fill="#2E8B3D" stroke="none"/><circle cx="60" cy="62" r="3.5"/>',
+    sleepy: '<path d="M43 48 Q49 53 55 48"/><path d="M65 48 Q71 53 77 48"/><path d="M55 61 Q60 64 65 61"/>',
+    party: '<path d="M43 48 Q49 41 55 48"/><path d="M65 48 Q71 41 77 48"/><path d="M50 57 Q60 72 70 57 Z" fill="#FFC9C9"/>'
+  }[mood];
+  return `<svg width="${size}" height="${Math.round(size * 130 / 120)}" viewBox="0 0 120 130" fill="none" stroke="#2E8B3D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glow}<path d="M50 84 C30 74 18 86 24 98 C30 106 44 100 54 92" fill="#EAF7EC"/><path d="M70 84 C90 74 102 86 96 98 C90 106 76 100 66 92" fill="#EAF7EC"/><ellipse cx="60" cy="100" rx="15" ry="17" fill="${tail}"/><path d="M47 94 Q60 100 73 94"/><path d="M50 22 C47 12 42 8 36 7"/><path d="M70 22 C73 12 78 8 84 7"/><circle cx="35" cy="7" r="3" fill="#2E8B3D"/><circle cx="85" cy="7" r="3" fill="#2E8B3D"/><circle cx="60" cy="50" r="32" fill="#fff"/>${face}</svg>`;
+}
+
+/* ============ state & connection ============ */
+let sb = null, started = false, rtTimer = null;
+const S = { uid: null, email: '', hid: null, hh: null, me: null, members: [], recs: [], tab: 'home', sub: null, choreMine: false };
+
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('u') && h.get('k')) localStorage.setItem('fifi.cfg', JSON.stringify({ url: h.get('u'), key: h.get('k') }));
+  if (h.get('join')) sessionStorage.setItem('fifi.join', h.get('join'));
+  if (h.has('u') || h.has('join')) history.replaceState(null, '', location.pathname + location.search);
+}
+const getCfg = () => { try { return JSON.parse(localStorage.getItem('fifi.cfg')); } catch { return null; } };
+
+async function boot() {
+  readHash();
+  const cfg = getCfg();
+  if (!cfg) return renderSetup();
+  if (!window.supabase) return renderMsg('โหลดระบบไม่สำเร็จ', 'ลองเช็กอินเทอร์เน็ตแล้วเปิดแอปใหม่อีกครั้ง');
+  sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true } });
+  sb.auth.onAuthStateChange((ev, ses) => {
+    if (ev === 'SIGNED_IN' && ses && !started) start(ses);
+    if (ev === 'SIGNED_OUT') location.reload();
+  });
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) start(session); else renderLogin();
+}
+
+async function start(session) {
+  if (started) return; started = true;
+  S.uid = session.user.id; S.email = session.user.email || '';
+  const { data, error } = await sb.from('members').select('household_id').eq('user_id', S.uid).limit(1);
+  if (error) return renderMsg('เชื่อมต่อฐานข้อมูลไม่ได้', error.message);
+  if (!data.length) return renderOnboard();
+  S.hid = data[0].household_id;
+  await loadAll(); subscribe(); render();
+}
+
+async function loadAll() {
+  const [h, m, r] = await Promise.all([
+    sb.from('households').select('*').eq('id', S.hid).single(),
+    sb.from('members').select('*').eq('household_id', S.hid).order('created_at'),
+    sb.from('records').select('*').eq('household_id', S.hid).order('created_at', { ascending: false })
+  ]);
+  if (h.error || m.error || r.error) { toast('โหลดข้อมูลไม่สำเร็จ'); return; }
+  S.hh = h.data; S.members = m.data; S.recs = r.data;
+  S.me = S.members.find(x => x.user_id === S.uid) || null;
+}
+
+function subscribe() {
+  const again = () => { clearTimeout(rtTimer); rtTimer = setTimeout(async () => { await loadAll(); render(); }, 300); };
+  sb.channel('hh-' + S.hid)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'records', filter: 'household_id=eq.' + S.hid }, again)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'members', filter: 'household_id=eq.' + S.hid }, again)
+    .subscribe();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); });
+}
+
+/* ============ data helpers ============ */
+const R = kind => S.recs.filter(r => r.kind === kind);
+const rec = id => S.recs.find(r => r.id === id);
+const mName = id => S.members.find(m => m.id === id)?.name || '';
+const isAdmin = () => S.me?.role === 'admin';
+async function refresh() { await loadAll(); render(); }
+async function addRec(kind, data) {
+  const { error } = await sb.from('records').insert({ household_id: S.hid, kind, data });
+  if (error) { toast('บันทึกไม่สำเร็จ: ' + error.message); return false; }
+  return true;
+}
+async function setRec(id, data) {
+  const { error } = await sb.from('records').update({ data, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) { toast('บันทึกไม่สำเร็จ: ' + error.message); return false; }
+  return true;
+}
+async function patch(id, changes) { const r = rec(id); if (!r) return; await setRec(id, { ...r.data, ...changes }); await refresh(); }
+async function delRec(id) { const { error } = await sb.from('records').delete().eq('id', id); if (error) toast(error.message); }
+
+/* ---- calculations ---- */
+function billDue(b) {
+  const [y, m] = today().split('-').map(Number);
+  const last = new Date(y, m, 0).getDate();
+  return `${y}-${pad(m)}-${pad(Math.min(Number(b.data.due_day) || 1, last))}`;
+}
+const billPaid = b => !!(b.data.paid && b.data.paid[monthKey()]);
+function itemDaysLeft(i) {
+  const dpu = Number(i.data.days_per_unit) || 0; if (!dpu) return null;
+  return Math.floor((Number(i.data.qty) || 0) * dpu - dayDiff(i.data.updated || today(), today()));
+}
+function itemQtyNow(i) {
+  const dpu = Number(i.data.days_per_unit) || 0, q = Number(i.data.qty) || 0;
+  if (!dpu) return q;
+  return Math.max(0, Math.ceil(itemDaysLeft(i) / dpu));
+}
+const FREQ = { daily: [1, 'ทุกวัน'], weekly: [7, 'ทุกสัปดาห์'], monthly: [30, 'ทุกเดือน'] };
+function choreIn(c) { if (!c.data.last_done) return 0; return dayDiff(today(), addDays(c.data.last_done, (FREQ[c.data.freq] || FREQ.weekly)[0])); }
+function maintIn(m) { if (!m.data.last_done) return 0; return dayDiff(today(), addMonths(m.data.last_done, Number(m.data.every_months) || 6)); }
+
+function balances() {
+  const adults = S.members.filter(m => m.role !== 'child');
+  const bal = {}; adults.forEach(m => bal[m.id] = 0);
+  R('expense').forEach(r => {
+    const d = r.data; if (d.split === 'none' || !adults.length || !d.paid_by) return;
+    const a = Number(d.amount) || 0;
+    bal[d.paid_by] = (bal[d.paid_by] || 0) + a;
+    adults.forEach(m => bal[m.id] -= a / adults.length);
+  });
+  R('payment').forEach(r => { const d = r.data, a = Number(d.amount) || 0; bal[d.from] = (bal[d.from] || 0) + a; bal[d.to] = (bal[d.to] || 0) - a; });
+  const pos = [], neg = [];
+  Object.entries(bal).forEach(([id, v]) => { if (v > 0.5) pos.push([id, v]); else if (v < -0.5) neg.push([id, -v]); });
+  pos.sort((a, b) => b[1] - a[1]); neg.sort((a, b) => b[1] - a[1]);
+  const sug = []; let i = 0, j = 0;
+  while (i < neg.length && j < pos.length) {
+    const x = Math.min(neg[i][1], pos[j][1]);
+    sug.push({ from: neg[i][0], to: pos[j][0], amount: Math.round(x) });
+    neg[i][1] -= x; pos[j][1] -= x;
+    if (neg[i][1] < 0.5) i++; if (pos[j][1] < 0.5) j++;
+  }
+  return sug;
+}
+
+function alerts() {
+  const t = today(), out = [];
+  R('bill').forEach(b => { if (billPaid(b)) return; const d = dayDiff(t, billDue(b)); if (d <= 3) out.push({ lv: d < 0 ? 'r' : 'y', ic: '💡', tx: `${b.data.name} ครบกำหนด${inDays(d)} · ${baht(b.data.amount)}`, tab: 'money' }); });
+  R('item').forEach(i => { const d = itemDaysLeft(i); if (d !== null && d <= 3) out.push({ lv: d <= 0 ? 'r' : 'y', ic: '🧻', tx: d <= 0 ? `${i.data.name} หมดแล้ว` : `${i.data.name} จะหมดในอีก ${d} วัน`, tab: 'stock' }); });
+  R('chore').forEach(c => { if (choreIn(c) <= 0) out.push({ lv: c.data.assignee === S.me?.id ? 'y' : '', ic: '✅', tx: `${c.data.title}${c.data.assignee ? ' · ' + mName(c.data.assignee) : ''}`, tab: 'chores' }); });
+  R('issue').forEach(x => { if (x.data.status !== 'done') out.push({ lv: x.data.status === 'open' ? 'r' : '', ic: '🔧', tx: `${x.data.title}${x.data.status === 'doing' ? ' · ' + (mName(x.data.assignee) || 'กำลังจัดการ') + ' รับเรื่องแล้ว' : ' · ยังไม่มีคนรับเรื่อง'}`, tab: 'more', sub: 'fix' }); });
+  R('appt').forEach(a => { const d = dayDiff(t, a.data.date || t); if (d >= 0 && d <= 1) out.push({ lv: 'y', ic: '📅', tx: `${a.data.title} ${inDays(d)}${a.data.time ? ' ' + a.data.time : ''}${a.data.who_home ? ' · ' + mName(a.data.who_home) + ' อยู่บ้านรอ' : ''}`, tab: 'more', sub: 'appt' }); });
+  R('maint').forEach(m => { const d = maintIn(m); if (d <= 14) out.push({ lv: d < 0 ? 'r' : '', ic: '🛠️', tx: `${m.data.title} ถึงรอบ${inDays(d)}`, tab: 'more', sub: 'fix' }); });
+  const order = { r: 0, y: 1, '': 2 };
+  return out.sort((a, b) => order[a.lv] - order[b.lv]);
+}
+
+/* ============ forms ============ */
+const EXP_CATS = ['อาหาร', 'ของใช้', 'บิลบ้าน', 'ซ่อมบำรุง', 'ค่าแรงแม่บ้าน/ช่าง', 'ลูก', 'สัตว์เลี้ยง', 'อื่นๆ'];
+const FORMS = {
+  bill: { t: 'บิลประจำเดือน', f: [['name', 'ชื่อบิล เช่น ค่าไฟ ค่าน้ำ ค่าเน็ต', 'text', 1], ['amount', 'ยอดโดยประมาณ (บาท)', 'number'], ['due_day', 'ครบกำหนดทุกวันที่ (1-31)', 'number', 1]] },
+  expense: { t: 'ค่าใช้จ่าย', f: [['title', 'จ่ายค่าอะไร', 'text', 1], ['amount', 'จำนวนเงิน (บาท)', 'number', 1], ['category', 'หมวด', 'select', 0, EXP_CATS], ['paid_by', 'ใครจ่าย', 'member'], ['date', 'วันที่', 'date'], ['split', 'หารกันไหม', 'select', 0, [['all', 'หารกันทุกคน (ไม่รวมเด็ก)'], ['none', 'ไม่ต้องหาร']]]], init: d => { d.date = d.date || today(); d.paid_by = d.paid_by || S.me?.id; d.split = d.split || 'all'; d.category = d.category || 'อื่นๆ'; } },
+  item: { t: 'ของใช้ในบ้าน', f: [['name', 'ชื่อของ เช่น ทิชชู่ น้ำยาล้างจาน', 'text', 1], ['qty', 'ตอนนี้มีอยู่กี่หน่วย', 'number'], ['unit', 'หน่วย เช่น แพ็ก ขวด ถุง', 'text'], ['days_per_unit', '1 หน่วยใช้ได้ประมาณกี่วัน', 'number']], init: d => { d.updated = today(); } },
+  shop: { t: 'ของต้องซื้อ', f: [['name', 'ต้องซื้ออะไร', 'text', 1], ['note', 'หมายเหตุ เช่น ยี่ห้อ จำนวน', 'text']], init: d => { d.done = false; d.by = S.me?.id; } },
+  chore: { t: 'งานบ้าน', f: [['title', 'งานอะไร เช่น ทิ้งขยะ รดน้ำต้นไม้', 'text', 1], ['assignee', 'ใครรับผิดชอบ', 'member'], ['freq', 'ทำบ่อยแค่ไหน', 'select', 0, Object.entries(FREQ).map(([k, v]) => [k, v[1]])]], init: d => { d.freq = d.freq || 'weekly'; } },
+  issue: { t: 'แจ้งเหตุในบ้าน', f: [['title', 'เกิดอะไรขึ้น เช่น หลอดไฟห้องน้ำเสีย', 'text', 1], ['place', 'ตรงไหน', 'text'], ['assignee', 'มอบให้ใครจัดการ', 'member'], ['note', 'รายละเอียดเพิ่มเติม', 'textarea']], init: d => { d.status = d.assignee ? 'doing' : 'open'; d.reported = today(); d.by = S.me?.id; } },
+  maint: { t: 'ดูแลตามรอบ', f: [['title', 'ดูแลอะไร เช่น ล้างแอร์ เปลี่ยนไส้กรองน้ำ', 'text', 1], ['every_months', 'ทำทุกกี่เดือน', 'number', 1], ['last_done', 'ทำครั้งล่าสุดเมื่อไหร่', 'date']] },
+  appt: { t: 'นัดหมาย', f: [['title', 'นัดอะไร เช่น ช่างแอร์มาล้างแอร์', 'text', 1], ['date', 'วันที่', 'date', 1], ['time', 'เวลา', 'time'], ['contact', 'นัดกับใคร (ชื่อหรือเบอร์)', 'text'], ['who_home', 'ใครอยู่บ้านรอ', 'member'], ['note', 'หมายเหตุ', 'textarea']] },
+  contact: { t: 'เบอร์ติดต่อ', f: [['name', 'ชื่อ', 'text', 1], ['type', 'เป็นใคร', 'select', 0, ['แม่บ้าน', 'ช่างไฟ', 'ช่างแอร์', 'ช่างประปา', 'นิติบุคคล', 'ร้านค้า', 'ฉุกเฉิน', 'อื่นๆ']], ['phone', 'เบอร์โทร', 'tel'], ['note', 'หมายเหตุ เช่น ค่าแรง วันที่สะดวก', 'text']] },
+  vault: { t: 'คลังข้อมูลบ้าน', f: [['title', 'หัวข้อ เช่น รหัส Wi-Fi', 'text', 1], ['category', 'หมวด', 'select', 0, ['Wi-Fi และรหัส', 'เบอร์ฉุกเฉิน', 'สัญญาและประกัน', 'คู่มือเครื่องใช้', 'จุดสำคัญในบ้าน', 'อื่นๆ']], ['content', 'รายละเอียด', 'textarea']] }
+};
+
+function field([k, label, type, req, opts], v) {
+  const id = 'f_' + k; let input;
+  if (type === 'select') input = `<select id="${id}" name="${k}">${opts.map(o => { const [val, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}"${String(v) === String(val) ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
+  else if (type === 'member') input = `<select id="${id}" name="${k}"><option value="">— ไม่ระบุ —</option>${S.members.map(m => `<option value="${m.id}"${v === m.id ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`;
+  else if (type === 'textarea') input = `<textarea id="${id}" name="${k}">${esc(v)}</textarea>`;
+  else input = `<input id="${id}" name="${k}" type="${type === 'number' ? 'number' : type}" ${type === 'number' ? 'inputmode="decimal" step="any"' : ''} value="${esc(v)}"${req ? ' required' : ''}>`;
+  return `<label for="${id}">${esc(label)}${req ? ' *' : ''}</label>${input}`;
+}
+
+function openDialog(html, onSubmit) {
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<form id="dlgForm">${html}</form>`;
+  const form = $('#dlgForm');
+  form.addEventListener('submit', async e => { e.preventDefault(); const btn = form.querySelector('[type=submit]'); if (btn) btn.disabled = true; const ok = await onSubmit(new FormData(form), e.submitter); if (ok !== false) dlg.close(); else if (btn) btn.disabled = false; });
+  form.querySelector('[data-close]')?.addEventListener('click', () => dlg.close());
+  dlg.showModal();
+}
+
+function openForm(kind, id, preset = {}) {
+  const F = FORMS[kind]; const r = id ? rec(id) : null;
+  const data = r ? { ...r.data } : { ...preset };
+  if (!r && F.init) F.init(data);
+  const html = `<h2 style="margin-top:0">${r ? 'แก้ไข' : 'เพิ่ม'}${esc(F.t)}</h2>${F.f.map(f => field(f, data[f[0]] ?? '')).join('')}
+    <div class="row" style="margin-top:18px">${r ? '<button class="btn red" type="submit" name="act" value="del">ลบ</button>' : ''}<span class="grow"></span><button class="btn ghost" type="button" data-close>ยกเลิก</button><button class="btn" type="submit" name="act" value="save">บันทึก</button></div>`;
+  openDialog(html, async (fd, submitter) => {
+    if (submitter?.value === 'del') { if (!confirm('ลบรายการนี้ใช่ไหม')) return false; await delRec(id); await refresh(); return; }
+    F.f.forEach(([k, , type]) => { const v = fd.get(k); data[k] = type === 'number' ? (v === '' ? '' : Number(v)) : v; });
+    if (kind === 'item' && r && String(r.data.qty) !== String(data.qty)) data.updated = today();
+    if (kind === 'issue' && !r && data.assignee) data.status = 'doing';
+    const ok = r ? await setRec(id, data) : await addRec(kind, data);
+    if (!ok) return false;
+    await refresh(); toast('บันทึกแล้ว ✨');
+  });
+}
+
+/* ============ screens before the app ============ */
+function shell(inner) { $('#app').innerHTML = inner; }
+function renderMsg(t, m) { shell(`<div class="center">${fifi(110, 'alert')}<h1>${esc(t)}</h1><p class="mut" style="margin-top:8px">${esc(m)}</p></div>`); }
+
+function renderSetup() {
+  shell(`<div class="center stack">${fifi(110)}<h1>ตั้งค่า Fifi Home ครั้งแรก</h1>
+  <p class="mut">ขั้นนี้ทำแค่ครั้งเดียว โดยเจ้าของบ้านคนเดียว คนอื่นในบ้านจะได้ค่าเหล่านี้อัตโนมัติจากลิงก์เชิญ</p>
+  <form class="card" id="setupForm">
+    <label for="su">Project URL</label><input id="su" name="url" placeholder="https://xxxx.supabase.co" required>
+    <label for="sk">anon public key</label><textarea id="sk" name="key" required style="min-height:90px"></textarea>
+    <button class="btn wide" style="margin-top:16px" type="submit">เชื่อมต่อ</button>
+    <p class="mut" style="margin-top:10px">หาได้ใน Supabase ที่ Project Settings › API</p>
+  </form></div>`);
+  $('#setupForm').addEventListener('submit', e => { e.preventDefault(); const fd = new FormData(e.target); localStorage.setItem('fifi.cfg', JSON.stringify({ url: fd.get('url').trim().replace(/\/$/, ''), key: fd.get('key').trim() })); location.reload(); });
+}
+
+function renderLogin(mode = 'in') {
+  const up = mode === 'up';
+  shell(`<div class="center stack">${fifi(120)}<h1>สวัสดี ฟีฟี่เองน้า</h1>
+  <p class="mut">${up ? 'สมัครครั้งเดียว ใช้อีเมลกับรหัสผ่านที่จำง่ายของคุณ' : 'เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน'}</p>
+  <div class="seg" style="justify-content:center"><button type="button" class="btn sm ${up ? 'ghost' : ''}" id="mIn">เข้าสู่ระบบ</button><button type="button" class="btn sm ${up ? '' : 'ghost'}" id="mUp">สมัครใหม่</button></div>
+  <form class="card" id="loginForm"><label for="em">อีเมล</label><input id="em" name="email" type="email" autocomplete="email" required>
+  <label for="pw">รหัสผ่าน (อย่างน้อย 6 ตัว)</label><input id="pw" name="password" type="password" minlength="6" autocomplete="${up ? 'new-password' : 'current-password'}" required>
+  <button class="btn wide" style="margin-top:16px" type="submit">${up ? 'สมัครและเข้าบ้าน' : 'เข้าบ้าน'}</button></form></div>`);
+  $('#mIn').onclick = () => renderLogin('in');
+  $('#mUp').onclick = () => renderLogin('up');
+  $('#loginForm').addEventListener('submit', async e => {
+    e.preventDefault(); const fd = new FormData(e.target), btn = e.target.querySelector('button[type=submit]');
+    const email = fd.get('email').trim(), password = fd.get('password');
+    btn.disabled = true;
+    const { data, error } = up ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
+    btn.disabled = false;
+    if (error) return toast(up ? 'สมัครไม่สำเร็จ: ' + error.message : 'อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+    if (!data.session) return renderMsg('เช็กอีเมลก่อนนะ', 'ระบบส่งลิงก์ยืนยันไปที่อีเมลแล้ว กดยืนยันแล้วกลับมาเข้าสู่ระบบอีกครั้ง');
+    start(data.session);
+  });
+}
+
+function renderOnboard() {
+  const code = sessionStorage.getItem('fifi.join') || '';
+  shell(`<div class="center stack">${fifi(110)}<h1>${code ? 'เข้าร่วมบ้าน' : 'เริ่มต้นบ้านของเรา'}</h1>
+  <form class="card" id="joinForm"><p class="b">เข้าบ้านด้วยรหัสเชิญ</p>
+    <label for="jc">รหัสเชิญ 6 ตัว</label><input id="jc" name="code" value="${esc(code)}" required style="text-transform:uppercase">
+    <label for="jn">ชื่อเล่นของคุณ</label><input id="jn" name="name" required>
+    <button class="btn wide" style="margin-top:16px" type="submit">เข้าบ้าน</button></form>
+  ${code ? '' : `<form class="card" id="newForm"><p class="b">หรือสร้างบ้านใหม่ (สำหรับเจ้าของบ้าน)</p>
+    <label for="nh">ชื่อบ้าน</label><input id="nh" name="home" placeholder="เช่น บ้านเรา" required>
+    <label for="nn">ชื่อเล่นของคุณ</label><input id="nn" name="name" required>
+    <button class="btn y wide" style="margin-top:16px" type="submit">สร้างบ้าน</button></form>`}</div>`);
+  $('#joinForm').addEventListener('submit', async e => {
+    e.preventDefault(); const fd = new FormData(e.target);
+    const { error } = await sb.rpc('join_household', { p_code: fd.get('code'), p_name: fd.get('name').trim() });
+    if (error) return toast('รหัสเชิญไม่ถูกต้อง');
+    sessionStorage.removeItem('fifi.join'); started = false; const { data: { session } } = await sb.auth.getSession(); start(session);
+  });
+  $('#newForm')?.addEventListener('submit', async e => {
+    e.preventDefault(); const fd = new FormData(e.target);
+    const { error } = await sb.rpc('create_household', { p_home: fd.get('home').trim(), p_name: fd.get('name').trim() });
+    if (error) return toast(error.message);
+    started = false; const { data: { session } } = await sb.auth.getSession(); start(session);
+  });
+}
+
+/* ============ main app ============ */
+const TABS = [['home', '🏠', 'หน้าแรก'], ['money', '💰', 'เงิน'], ['stock', '🛒', 'ของใช้'], ['chores', '✅', 'งานบ้าน'], ['more', '☰', 'เพิ่มเติม']];
+
+function render() {
+  if (!S.hh) return;
+  const views = { home: vHome, money: vMoney, stock: vStock, chores: vChores, more: vMore };
+  shell(`<div class="top">${fifi(36)}<div class="grow"><h1>${esc(S.hh.name)}</h1></div>${S.me ? `<span class="chip">${esc(S.me.name)}</span>` : ''}</div>
+  <main>${views[S.tab]()}</main>
+  <nav class="tabs" aria-label="เมนูหลัก"><div class="in">${TABS.map(([k, ic, l]) => `<button type="button" data-a="tab" data-t="${k}" class="${S.tab === k ? 'on' : ''}"${S.tab === k ? ' aria-current="page"' : ''}><span class="ic">${ic}</span>${l}</button>`).join('')}</div></nav>`);
+}
+
+function sec(title, kind, addLabel = '+ เพิ่ม') { return `<h2>${title}${kind ? `<button class="btn ghost sm" data-a="new" data-k="${kind}">${addLabel}</button>` : ''}</h2>`; }
+const editBtn = (k, id) => `<button class="icon" data-a="edit" data-k="${k}" data-id="${id}" aria-label="แก้ไข">✎</button>`;
+const empty = t => `<div class="empty">${t}</div>`;
+
+function vHome() {
+  const al = alerts();
+  const mood = !al.length ? 'sleepy' : al.some(a => a.lv === 'r') ? 'alert' : 'happy';
+  const msg = !al.length ? 'บ้านเรียบร้อยดี ฟีฟี่ขอพักแป๊บนึงน้า ✨' : `ฟีฟี่ส่องเจอ ${al.length} เรื่องในบ้าน`;
+  return `<div class="hero">${fifi(76, mood)}<div><p class="b">${msg}</p><p class="mut">${new Date().toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div></div>
+  <div class="quick"><button class="btn" data-a="new" data-k="issue">🔧 แจ้งเหตุ</button><button class="btn y" data-a="new" data-k="shop">🛒 ของต้องซื้อ</button><button class="btn ghost" data-a="new" data-k="expense">💸 จดค่าใช้จ่าย</button></div>
+  <h2>ฟีฟี่ส่องให้แล้ว</h2>
+  ${al.length ? al.map(a => `<button class="alert ${a.lv}" data-a="go" data-t="${a.tab}" data-s="${a.sub || ''}"><span style="font-size:20px">${a.ic}</span><span class="grow">${esc(a.tx)}</span><span class="mut">›</span></button>`).join('') : empty('ไม่มีอะไรต้องจัดการตอนนี้')}`;
+}
+
+function vMoney() {
+  const mk = monthKey();
+  const exps = R('expense'); const monthExp = exps.filter(e => (e.data.date || '').startsWith(mk));
+  const total = monthExp.reduce((s, e) => s + (Number(e.data.amount) || 0), 0);
+  const byCat = {}; monthExp.forEach(e => byCat[e.data.category || 'อื่นๆ'] = (byCat[e.data.category || 'อื่นๆ'] || 0) + (Number(e.data.amount) || 0));
+  const maxCat = Math.max(1, ...Object.values(byCat));
+  const bills = R('bill').sort((a, b) => billDue(a).localeCompare(billDue(b)));
+  const sug = balances();
+  return `<div class="card"><p class="mut">ใช้ไปเดือนนี้</p><p style="font-size:30px;font-weight:700;color:var(--gd)">${baht(total)}</p>
+    ${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div style="margin-top:8px"><div class="row"><span class="grow">${esc(c)}</span><span class="b">${baht(v)}</span></div><div class="bar"><i style="width:${Math.round(v / maxCat * 100)}%"></i></div></div>`).join('')}</div>
+  ${sec('บิลประจำเดือน', 'bill')}
+  ${bills.length ? bills.map(b => { const paid = billPaid(b), d = dayDiff(today(), billDue(b)); return `<div class="card row"><div class="grow"><p class="b">${esc(b.data.name)}</p><p class="mut">${baht(b.data.amount)} · ทุกวันที่ ${esc(b.data.due_day)}</p></div>${paid ? '<span class="chip">จ่ายแล้ว ✓</span>' : `<span class="chip ${d < 0 ? 'r' : d <= 3 ? 'y' : ''}">${inDays(d)}</span><button class="btn sm" data-a="billPaid" data-id="${b.id}">จ่ายแล้ว</button>`}${editBtn('bill', b.id)}</div>`; }).join('') : empty('ยังไม่มีบิล ลองเพิ่มค่าไฟ ค่าน้ำ ค่าเน็ต')}
+  <h2>ใครต้องคืนใคร</h2>
+  ${sug.length ? sug.map(s => `<div class="card row"><div class="grow"><p><b>${esc(mName(s.from))}</b> ต้องคืน <b>${esc(mName(s.to))}</b></p><p class="mut">${baht(s.amount)}</p></div><button class="btn ghost sm" data-a="settle" data-from="${s.from}" data-to="${s.to}" data-amt="${s.amount}">คืนแล้ว</button></div>`).join('') : empty('ยอดเคลียร์กันหมดแล้ว 🎉')}
+  ${sec('รายการล่าสุด', 'expense', '+ จดค่าใช้จ่าย')}
+  ${exps.length ? exps.slice(0, 30).map(e => `<div class="card row"><div class="grow"><p class="b">${esc(e.data.title)}</p><p class="mut">${esc(e.data.category || '')} · ${thDate(e.data.date)} · ${esc(mName(e.data.paid_by) || '—')} จ่าย${e.data.split === 'none' ? ' · ไม่หาร' : ''}</p></div><span class="b">${baht(e.data.amount)}</span>${editBtn('expense', e.id)}</div>`).join('') : empty('ยังไม่มีรายการ')}`;
+}
+
+function vStock() {
+  const shop = R('shop').sort((a, b) => (a.data.done ? 1 : 0) - (b.data.done ? 1 : 0));
+  const items = R('item').sort((a, b) => (itemDaysLeft(a) ?? 999) - (itemDaysLeft(b) ?? 999));
+  const low = items.filter(i => { const d = itemDaysLeft(i); return d !== null && d <= 3; });
+  return `${sec('ของต้องซื้อ', 'shop')}
+  ${low.length ? `<button class="btn y wide" style="margin-bottom:10px" data-a="shopFill">✨ เติมของใกล้หมด ${low.length} อย่างเข้าลิสต์</button>` : ''}
+  ${shop.length ? shop.map(s => `<div class="card row"><button class="icon" data-a="shopToggle" data-id="${s.id}" aria-label="${s.data.done ? 'ยกเลิกซื้อแล้ว' : 'ซื้อแล้ว'}">${s.data.done ? '✓' : ''}</button><div class="grow"><p class="${s.data.done ? 'done' : 'b'}">${esc(s.data.name)}</p>${s.data.note ? `<p class="mut">${esc(s.data.note)}</p>` : ''}</div>${editBtn('shop', s.id)}</div>`).join('') : empty('ลิสต์ว่าง ไม่มีอะไรต้องซื้อ')}
+  ${shop.some(s => s.data.done) ? '<button class="btn ghost sm" data-a="shopClear">ล้างรายการที่ซื้อแล้ว</button>' : ''}
+  ${sec('ของใช้ในบ้าน', 'item')}
+  ${items.length ? items.map(i => { const d = itemDaysLeft(i), dpu = Number(i.data.days_per_unit) || 0, full = Math.max(1, (Number(i.data.qty) || 0) * dpu); return `<div class="card"><div class="row"><div class="grow"><p class="b">${esc(i.data.name)}</p><p class="mut">เหลือประมาณ ${itemQtyNow(i)} ${esc(i.data.unit || 'หน่วย')}${d !== null ? ` · ${d <= 0 ? 'หมดแล้ว' : 'ใช้ได้อีก ' + d + ' วัน'}` : ''}</p></div><button class="btn sm y" data-a="itemBuy" data-id="${i.id}">ซื้อเพิ่ม</button><button class="icon" data-a="itemUse" data-id="${i.id}" aria-label="ใช้ไป 1">−</button>${editBtn('item', i.id)}</div>${d !== null ? `<div class="bar"><i class="${d <= 3 ? 'r' : ''}" style="width:${Math.max(3, Math.min(100, Math.round(d / full * 100)))}%"></i></div>` : ''}</div>`; }).join('') : empty('เพิ่มของที่ใช้ประจำ แล้วฟีฟี่จะคำนวณให้ว่าเมื่อไหร่จะหมด')}`;
+}
+
+function vChores() {
+  let list = R('chore');
+  if (S.choreMine) list = list.filter(c => c.data.assignee === S.me?.id);
+  list.sort((a, b) => choreIn(a) - choreIn(b));
+  return `<div class="seg" style="margin-top:12px"><button class="btn sm ${S.choreMine ? 'ghost' : ''}" data-a="choreFilter" data-v="0">ทุกคน</button><button class="btn sm ${S.choreMine ? '' : 'ghost'}" data-a="choreFilter" data-v="1">ของฉัน</button></div>
+  ${sec('งานบ้าน', 'chore')}
+  ${list.length ? list.map(c => { const d = choreIn(c); return `<div class="card row"><div class="grow"><p class="b">${esc(c.data.title)}</p><p class="mut">${esc(mName(c.data.assignee) || 'ยังไม่มีคนรับ')} · ${(FREQ[c.data.freq] || FREQ.weekly)[1]}${c.data.count ? ` · ทำแล้ว ${c.data.count} ครั้ง ⭐` : ''}</p></div>${d <= 0 ? '<span class="chip y">ถึงคิวแล้ว</span>' : `<span class="chip">${inDays(d)}</span>`}<button class="btn sm" data-a="choreDone" data-id="${c.id}">ทำแล้ว</button>${editBtn('chore', c.id)}</div>`; }).join('') : empty('ยังไม่มีงานบ้าน ลองเพิ่ม "ทิ้งขยะ" ดูก่อน')}`;
+}
+
+function vMore() {
+  if (S.sub) return `<button class="btn ghost sm" style="margin-top:10px" data-a="sub" data-s="">‹ กลับ</button>` + ({ fix: vFix, appt: vAppt, people: vPeople, vault: vVault, settings: vSettings }[S.sub] || (() => ''))();
+  const T = [['fix', '🔧', 'แจ้งเหตุและซ่อม', 'ของเสีย ซ่อม ดูแลตามรอบ'], ['appt', '📅', 'นัดหมาย', 'แม่บ้าน ช่าง และนัดอื่นๆ'], ['people', '👨‍👩‍👧', 'คนในบ้าน', 'สมาชิก เชิญเข้าบ้าน เบอร์ติดต่อ'], ['vault', '📒', 'คลังข้อมูลบ้าน', 'Wi-Fi ประกัน เบอร์ฉุกเฉิน'], ['settings', '⚙️', 'ตั้งค่า', 'ชื่อ ออกจากระบบ']];
+  return `<h2>เพิ่มเติม</h2><div class="tiles">${T.map(([k, ic, t, d]) => `<button class="tile" data-a="sub" data-s="${k}"><div class="ic">${ic}</div><p class="b" style="margin-top:6px">${t}</p><p class="mut">${d}</p></button>`).join('')}</div>`;
+}
+
+function vFix() {
+  const open = R('issue').filter(x => x.data.status !== 'done'), done = R('issue').filter(x => x.data.status === 'done').slice(0, 10);
+  const maint = R('maint').sort((a, b) => maintIn(a) - maintIn(b));
+  return `${sec('เรื่องที่ต้องจัดการ', 'issue', '+ แจ้งเหตุ')}
+  ${open.length ? open.map(x => `<div class="card"><div class="row"><div class="grow"><p class="b">${esc(x.data.title)}</p><p class="mut">${x.data.place ? esc(x.data.place) + ' · ' : ''}แจ้งเมื่อ ${thDate(x.data.reported)}${x.data.by ? ' โดย ' + esc(mName(x.data.by)) : ''}</p></div>${editBtn('issue', x.id)}</div>
+    <div class="row" style="margin-top:8px">${x.data.status === 'open' ? '<span class="chip r">ยังไม่มีคนรับ</span>' : `<span class="chip y">${esc(mName(x.data.assignee) || 'มีคน')} รับเรื่องแล้ว</span>`}<span class="grow"></span>${x.data.status === 'open' ? `<button class="btn ghost sm" data-a="issueTake" data-id="${x.id}">ฉันจัดการเอง</button>` : ''}<button class="btn sm" data-a="issueDone" data-id="${x.id}">เสร็จแล้ว</button></div>
+    ${x.data.note ? `<p class="mut" style="margin-top:6px">${esc(x.data.note)}</p>` : ''}</div>`).join('') : empty('ไม่มีของเสียในบ้าน 🎉')}
+  ${sec('ดูแลตามรอบ', 'maint')}
+  ${maint.length ? maint.map(m => { const d = maintIn(m); return `<div class="card row"><div class="grow"><p class="b">${esc(m.data.title)}</p><p class="mut">ทุก ${esc(m.data.every_months)} เดือน${m.data.last_done ? ' · ล่าสุด ' + thDate(m.data.last_done) : ''}</p></div><span class="chip ${d < 0 ? 'r' : d <= 14 ? 'y' : ''}">${inDays(d)}</span><button class="btn sm" data-a="maintDone" data-id="${m.id}">ทำแล้ว</button>${editBtn('maint', m.id)}</div>`; }).join('') : empty('เช่น ล้างแอร์ทุก 6 เดือน เปลี่ยนไส้กรองน้ำ')}
+  ${done.length ? `<h2>ประวัติการซ่อม</h2>${done.map(x => `<div class="card row"><div class="grow"><p class="b">${esc(x.data.title)}</p><p class="mut">เสร็จ ${thDate(x.data.done_date)}${x.data.cost ? ' · ' + baht(x.data.cost) : ''}${x.data.assignee ? ' · ' + esc(mName(x.data.assignee)) : ''}</p></div>${editBtn('issue', x.id)}</div>`).join('')}` : ''}`;
+}
+
+function vAppt() {
+  const t = today(), all = R('appt').sort((a, b) => ((a.data.date || '') + (a.data.time || '')).localeCompare((b.data.date || '') + (b.data.time || '')));
+  const up = all.filter(a => (a.data.date || t) >= t), past = all.filter(a => (a.data.date || t) < t).slice(-5).reverse();
+  const row = (a, dim) => `<div class="card row" ${dim ? 'style="opacity:.7"' : ''}><div class="grow"><p class="b">${esc(a.data.title)}</p><p class="mut">${thDate(a.data.date)}${a.data.time ? ' ' + esc(a.data.time) : ''}${a.data.contact ? ' · ' + esc(a.data.contact) : ''}${a.data.who_home ? ' · ' + esc(mName(a.data.who_home)) + ' อยู่บ้านรอ' : ''}</p></div>${dim ? '' : `<span class="chip y">${inDays(dayDiff(t, a.data.date))}</span>`}${editBtn('appt', a.id)}</div>`;
+  return `${sec('นัดหมายที่จะถึง', 'appt')}${up.length ? up.map(a => row(a, false)).join('') : empty('ยังไม่มีนัด')}${past.length ? `<h2>ผ่านไปแล้ว</h2>${past.map(a => row(a, true)).join('')}` : ''}`;
+}
+
+function inviteLink() { const c = getCfg(); return `${location.origin}${location.pathname}#join=${S.hh.invite_code}&u=${encodeURIComponent(c.url)}&k=${encodeURIComponent(c.key)}`; }
+function vPeople() {
+  const roleTx = { admin: 'ผู้ดูแลบ้าน', member: 'สมาชิก', child: 'เด็ก' };
+  const contacts = R('contact').sort((a, b) => (a.data.type || '').localeCompare(b.data.type || ''));
+  return `<h2>สมาชิกในบ้าน${isAdmin() ? '<button class="btn ghost sm" data-a="memberNew">+ เพิ่มคนไม่มีมือถือ</button>' : ''}</h2>
+  ${S.members.map(m => `<div class="card row"><div class="grow"><p class="b">${esc(m.name)}${m.user_id === S.uid ? ' (ฉัน)' : ''}</p><p class="mut">${roleTx[m.role]}${m.user_id ? '' : ' · ไม่มีบัญชี'}</p></div>${isAdmin() ? `<button class="icon" data-a="memberEdit" data-id="${m.id}" aria-label="แก้ไขสมาชิก">✎</button>` : ''}</div>`).join('')}
+  <div class="card" style="background:#FFFCEB;border-color:#F3DC7A"><p class="b">ชวนคนในบ้านมาใช้ด้วยกัน</p><p class="mut" style="margin:4px 0 10px">ส่งลิงก์นี้ให้คนในบ้าน กดแล้วสมัครด้วยอีเมลก็เข้าบ้านได้เลย · รหัสเชิญ <b>${esc(S.hh.invite_code)}</b></p>
+  <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-a="inviteLine">ส่งทาง LINE</button><button class="btn ghost sm" data-a="inviteCopy">คัดลอกลิงก์</button>${navigator.share ? '<button class="btn ghost sm" data-a="inviteShare">แชร์</button>' : ''}</div></div>
+  ${sec('เบอร์ติดต่อ แม่บ้าน ช่าง ฯลฯ', 'contact')}
+  ${contacts.length ? contacts.map(c => `<div class="card row"><div class="grow"><p class="b">${esc(c.data.name)} <span class="chip">${esc(c.data.type)}</span></p><p class="mut">${esc(c.data.note || '')}</p></div>${c.data.phone ? `<a class="btn sm" href="tel:${esc(String(c.data.phone).replace(/[^\d+]/g, ''))}">โทร</a>` : ''}${editBtn('contact', c.id)}</div>`).join('') : empty('เพิ่มเบอร์แม่บ้าน ช่างไฟ ช่างแอร์ ไว้ที่เดียว')}`;
+}
+
+function vVault() {
+  const groups = {}; R('vault').forEach(v => (groups[v.data.category || 'อื่นๆ'] ||= []).push(v));
+  return `${sec('คลังข้อมูลบ้าน', 'vault')}<p class="mut" style="margin-bottom:10px">ทุกคนในบ้านเห็นข้อมูลส่วนนี้ ไม่ควรเก็บรหัสธนาคารหรือเลขบัตร</p>
+  ${Object.keys(groups).length ? Object.entries(groups).map(([g, vs]) => `<h2 style="font-size:16px">${esc(g)}</h2>${vs.map(v => `<div class="card"><details><summary class="row"><span class="grow">${esc(v.data.title)}</span>${editBtn('vault', v.id)}</summary><p class="pre">${esc(v.data.content)}</p></details></div>`).join('')}`).join('') : empty('เก็บรหัส Wi-Fi เบอร์ฉุกเฉิน ประกัน หรือจุดเบรกเกอร์ไว้ที่นี่')}`;
+}
+
+function vSettings() {
+  return `<h2>ตั้งค่า</h2><div class="card stack"><p>เข้าใช้ด้วย <b>${esc(S.email)}</b></p>
+  <button class="btn ghost wide" data-a="rename">เปลี่ยนชื่อเล่นของฉัน</button>
+  ${isAdmin() ? '<button class="btn ghost wide" data-a="hhRename">เปลี่ยนชื่อบ้าน</button>' : ''}
+  <button class="btn red wide" data-a="signout">ออกจากระบบ</button></div>
+  <p class="mut" style="text-align:center;margin-top:16px">Fifi Home · แสงเล็กๆ ที่ทำให้บ้านไม่วุ่น</p>`;
+}
+
+function openMemberForm(id) {
+  const m = id ? S.members.find(x => x.id === id) : null;
+  const roles = [['member', 'สมาชิก'], ['child', 'เด็ก (ไม่ร่วมหารค่าใช้จ่าย)'], ['admin', 'ผู้ดูแลบ้าน']];
+  openDialog(`<h2 style="margin-top:0">${m ? 'แก้ไขสมาชิก' : 'เพิ่มสมาชิกที่ไม่มีมือถือ'}</h2>${field(['name', 'ชื่อเล่น', 'text', 1], m?.name || '')}${field(['role', 'บทบาท', 'select', 0, roles], m?.role || 'child')}
+  <div class="row" style="margin-top:18px">${m && m.user_id !== S.uid ? '<button class="btn red" type="submit" value="del">ลบ</button>' : ''}<span class="grow"></span><button class="btn ghost" type="button" data-close>ยกเลิก</button><button class="btn" type="submit" value="save">บันทึก</button></div>`, async (fd, sub) => {
+    let error;
+    if (sub?.value === 'del') { if (!confirm('ลบสมาชิกคนนี้ออกจากบ้านใช่ไหม')) return false; ({ error } = await sb.from('members').delete().eq('id', id)); }
+    else if (m) ({ error } = await sb.from('members').update({ name: fd.get('name').trim(), role: fd.get('role') }).eq('id', id));
+    else ({ error } = await sb.from('members').insert({ household_id: S.hid, name: fd.get('name').trim(), role: fd.get('role') }));
+    if (error) { toast(error.message); return false; }
+    await refresh();
+  });
+}
+
+/* ============ actions ============ */
+const ACT = {
+  tab: d => { S.tab = d.t; S.sub = null; render(); scrollTo(0, 0); },
+  go: d => { S.tab = d.t; S.sub = d.s || null; render(); scrollTo(0, 0); },
+  sub: d => { S.sub = d.s || null; render(); scrollTo(0, 0); },
+  new: d => openForm(d.k),
+  edit: d => openForm(d.k, d.id),
+  async billPaid(d) {
+    const b = rec(d.id); if (!b) return;
+    const paid = { ...(b.data.paid || {}), [monthKey()]: true };
+    await setRec(b.id, { ...b.data, paid });
+    if (Number(b.data.amount) > 0) await addRec('expense', { title: b.data.name, amount: Number(b.data.amount), category: 'บิลบ้าน', paid_by: S.me?.id, date: today(), split: 'all' });
+    await refresh(); toast(`บันทึกว่าจ่าย${b.data.name}แล้ว และลงเป็นค่าใช้จ่ายให้ด้วย`);
+  },
+  async settle(d) {
+    if (!confirm(`${mName(d.from)} คืนเงิน ${mName(d.to)} ${baht(d.amt)} แล้วใช่ไหม`)) return;
+    await addRec('payment', { from: d.from, to: d.to, amount: Number(d.amt), date: today() }); await refresh();
+  },
+  shopToggle: d => patch(d.id, { done: !rec(d.id)?.data.done }),
+  async shopClear() { for (const s of R('shop').filter(s => s.data.done)) await delRec(s.id); await refresh(); },
+  async shopFill() {
+    const names = new Set(R('shop').filter(s => !s.data.done).map(s => s.data.name));
+    let n = 0;
+    for (const i of R('item')) { const dl = itemDaysLeft(i); if (dl !== null && dl <= 3 && !names.has(i.data.name)) { await addRec('shop', { name: i.data.name, note: i.data.unit ? 'ซื้อเป็น' + i.data.unit : '', done: false, by: S.me?.id }); n++; } }
+    await refresh(); toast(n ? `เพิ่ม ${n} อย่างเข้าลิสต์แล้ว ✨` : 'ของใกล้หมดอยู่ในลิสต์ครบแล้ว');
+  },
+  async itemBuy(d) {
+    const i = rec(d.id); if (!i) return;
+    const v = prompt(`ซื้อ${i.data.name}มากี่${i.data.unit || 'หน่วย'}`, '1'); if (v === null) return;
+    const n = Number(v); if (!(n > 0)) return toast('ใส่จำนวนเป็นตัวเลข');
+    await setRec(i.id, { ...i.data, qty: itemQtyNow(i) + n, updated: today() });
+    for (const s of R('shop').filter(s => !s.data.done && s.data.name === i.data.name)) await setRec(s.id, { ...s.data, done: true });
+    await refresh(); toast('อัปเดตสต็อกแล้ว');
+  },
+  async itemUse(d) { const i = rec(d.id); if (!i) return; await patch(i.id, { qty: Math.max(0, itemQtyNow(i) - 1), updated: today() }); },
+  choreFilter: d => { S.choreMine = d.v === '1'; render(); },
+  async choreDone(d) { const c = rec(d.id); if (!c) return; await patch(c.id, { last_done: today(), count: (Number(c.data.count) || 0) + 1 }); toast('เก่งมาก! ฟีฟี่เรืองแสงดีใจด้วย ✨'); },
+  issueTake: d => patch(d.id, { status: 'doing', assignee: S.me?.id }),
+  async issueDone(d) {
+    const x = rec(d.id); if (!x) return;
+    const v = prompt('เสียค่าใช้จ่ายเท่าไหร่ (ถ้าไม่เสียให้ใส่ 0)', '0'); if (v === null) return;
+    const cost = Number(v) || 0;
+    await setRec(x.id, { ...x.data, status: 'done', done_date: today(), cost, assignee: x.data.assignee || S.me?.id });
+    if (cost > 0) await addRec('expense', { title: 'ซ่อม: ' + x.data.title, amount: cost, category: 'ซ่อมบำรุง', paid_by: S.me?.id, date: today(), split: 'all' });
+    await refresh(); toast(cost > 0 ? 'ปิดเรื่องแล้ว และลงค่าซ่อมในหมวดเงินให้ด้วย' : 'ปิดเรื่องแล้ว ✨');
+  },
+  maintDone: d => patch(d.id, { last_done: today() }),
+  memberNew: () => openMemberForm(null),
+  memberEdit: d => openMemberForm(d.id),
+  inviteLine: () => { const t = `มาใช้แอป Fifi Home ดูแลบ้าน${S.hh.name}ด้วยกันนะ 🪲✨\n${inviteLink()}`; location.href = 'https://line.me/R/msg/text/?' + encodeURIComponent(t); },
+  async inviteCopy() { try { await navigator.clipboard.writeText(inviteLink()); toast('คัดลอกลิงก์แล้ว'); } catch { prompt('คัดลอกลิงก์นี้', inviteLink()); } },
+  inviteShare: () => navigator.share({ title: 'Fifi Home', text: `มาใช้แอป Fifi Home ดูแลบ้าน${S.hh.name}ด้วยกันนะ`, url: inviteLink() }).catch(() => {}),
+  async rename() { const v = prompt('ชื่อเล่นใหม่', S.me?.name || ''); if (!v) return; const { error } = await sb.rpc('rename_me', { p_household: S.hid, p_name: v.trim() }); if (error) return toast(error.message); await refresh(); },
+  async hhRename() { const v = prompt('ชื่อบ้านใหม่', S.hh.name); if (!v) return; const { error } = await sb.from('households').update({ name: v.trim() }).eq('id', S.hid); if (error) return toast(error.message); await refresh(); },
+  async signout() { if (confirm('ออกจากระบบใช่ไหม')) await sb.auth.signOut(); }
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.closest('dialog')) return;
+  if (b.closest('summary')) e.preventDefault();
+  const fn = ACT[b.dataset.a]; if (fn) fn(b.dataset, b);
+});
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+boot();
+</script>
+</body>
+</html>
