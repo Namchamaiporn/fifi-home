@@ -295,31 +295,48 @@ function renderSetup() {
   shell(`<div class="center stack">${fifi(110)}<h1>ตั้งค่า Fifi Home ครั้งแรก</h1>
   <p class="mut">ขั้นนี้ทำแค่ครั้งเดียว โดยเจ้าของบ้านคนเดียว คนอื่นในบ้านจะได้ค่าเหล่านี้อัตโนมัติจากลิงก์เชิญ</p>
   <form class="card" id="setupForm">
-    <label for="su">Project URL</label><input id="su" name="url" placeholder="https://xxxx.supabase.co" required>
-    <label for="sk">anon public key</label><textarea id="sk" name="key" required style="min-height:90px"></textarea>
+    <label for="su">Project URL</label><input id="su" name="url" placeholder="https://xxxx.supabase.co" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <label for="sk">anon public key</label><textarea id="sk" name="key" autocapitalize="none" autocorrect="off" spellcheck="false" required style="min-height:90px"></textarea>
     <button class="btn wide" style="margin-top:16px" type="submit">เชื่อมต่อ</button>
     <p class="mut" style="margin-top:10px">หาได้ใน Supabase ที่ Project Settings › API</p>
   </form></div>`);
-  $('#setupForm').addEventListener('submit', e => { e.preventDefault(); const fd = new FormData(e.target); localStorage.setItem('fifi.cfg', JSON.stringify({ url: fd.get('url').trim().replace(/\/$/, ''), key: fd.get('key').trim() })); location.reload(); });
+  $('#setupForm').addEventListener('submit', e => { e.preventDefault(); const fd = new FormData(e.target); localStorage.setItem('fifi.cfg', JSON.stringify({ url: fd.get('url').trim().replace(/\s+/g, '').replace(/\/+$/, ''), key: fd.get('key').replace(/\s+/g, '') })); location.reload(); });
 }
 
 function renderLogin(mode = 'in') {
   const up = mode === 'up';
+  const host = (getCfg()?.url || '').replace(/^https?:\/\//, '');
   shell(`<div class="center stack">${fifi(120)}<h1>สวัสดี ฟีฟี่เองน้า</h1>
   <p class="mut">${up ? 'สมัครครั้งเดียว ใช้อีเมลกับรหัสผ่านที่จำง่ายของคุณ' : 'เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน'}</p>
   <div class="seg" style="justify-content:center"><button type="button" class="btn sm ${up ? 'ghost' : ''}" id="mIn">เข้าสู่ระบบ</button><button type="button" class="btn sm ${up ? '' : 'ghost'}" id="mUp">สมัครใหม่</button></div>
-  <form class="card" id="loginForm"><label for="em">อีเมล</label><input id="em" name="email" type="email" autocomplete="email" required>
-  <label for="pw">รหัสผ่าน (อย่างน้อย 6 ตัว)</label><input id="pw" name="password" type="password" minlength="6" autocomplete="${up ? 'new-password' : 'current-password'}" required>
-  <button class="btn wide" style="margin-top:16px" type="submit">${up ? 'สมัครและเข้าบ้าน' : 'เข้าบ้าน'}</button></form></div>`);
+  <form class="card" id="loginForm"><label for="em">อีเมล</label><input id="em" name="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+  <label for="pw">รหัสผ่าน (อย่างน้อย 6 ตัว)</label><input id="pw" name="password" type="password" minlength="6" autocomplete="${up ? 'new-password' : 'current-password'}" autocapitalize="none" autocorrect="off" required>
+  ${up ? '<label for="pw2">พิมพ์รหัสผ่านอีกครั้ง</label><input id="pw2" name="password2" type="password" minlength="6" autocomplete="new-password" autocapitalize="none" autocorrect="off" required>' : ''}
+  <label style="display:flex;align-items:center;gap:8px;font-weight:400;color:var(--ink)"><input type="checkbox" id="showPw" style="width:auto"> แสดงรหัสผ่าน</label>
+  <button class="btn wide" style="margin-top:16px" type="submit">${up ? 'สมัครและเข้าบ้าน' : 'เข้าบ้าน'}</button></form>
+  <p class="mut">เชื่อมต่อกับ ${esc(host)}</p>
+  <button type="button" class="btn ghost sm" id="resetCfg">ตั้งค่าการเชื่อมต่อใหม่</button></div>`);
   $('#mIn').onclick = () => renderLogin('in');
   $('#mUp').onclick = () => renderLogin('up');
+  $('#showPw').onchange = e => document.querySelectorAll('#pw,#pw2').forEach(i => i.type = e.target.checked ? 'text' : 'password');
+  $('#resetCfg').onclick = () => { if (confirm('ล้าง Project URL และ key ที่ใส่ไว้ แล้วตั้งค่าใหม่ใช่ไหม')) { localStorage.removeItem('fifi.cfg'); location.reload(); } };
   $('#loginForm').addEventListener('submit', async e => {
     e.preventDefault(); const fd = new FormData(e.target), btn = e.target.querySelector('button[type=submit]');
-    const email = fd.get('email').trim(), password = fd.get('password');
+    const email = fd.get('email').trim().toLowerCase(), password = fd.get('password');
+    if (up && password !== fd.get('password2')) return toast('รหัสผ่านสองช่องไม่ตรงกัน');
     btn.disabled = true;
-    const { data, error } = up ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
+    let res;
+    try { res = up ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password }); }
+    catch (err) { res = { error: err }; }
     btn.disabled = false;
-    if (error) return toast(up ? 'สมัครไม่สำเร็จ: ' + error.message : 'อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+    const { data, error } = res;
+    if (error) {
+      const m = String(error.message || error);
+      if (/invalid login credentials/i.test(m)) return toast('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+      if (/already registered/i.test(m)) return toast('อีเมลนี้สมัครแล้ว กดเข้าสู่ระบบแทน');
+      if (/invalid api key|fetch|network|load failed/i.test(m)) return toast('เชื่อมต่อ Supabase ไม่ได้ ตรวจ Project URL และ key ด้วยปุ่มตั้งค่าการเชื่อมต่อใหม่');
+      return toast('ไม่สำเร็จ: ' + m);
+    }
     if (!data.session) return renderMsg('เช็กอีเมลก่อนนะ', 'ระบบส่งลิงก์ยืนยันไปที่อีเมลแล้ว กดยืนยันแล้วกลับมาเข้าสู่ระบบอีกครั้ง');
     start(data.session);
   });
