@@ -70,6 +70,7 @@ details summary::-webkit-details-marker{display:none}
 .seg{display:flex;gap:6px;margin-bottom:10px}
 .empty{text-align:center;color:var(--mut);padding:14px;font-size:14px}
 a{color:var(--gd)}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
@@ -168,6 +169,8 @@ function subscribe() {
 const R = kind => S.recs.filter(r => r.kind === kind);
 const rec = id => S.recs.find(r => r.id === id);
 const mName = id => S.members.find(m => m.id === id)?.name || '';
+const safeUrl = u => { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; return /^https?:\/\/[^\s]+$/i.test(u) ? u : ''; };
+const storeOf = id => R('store').find(st => st.id === id);
 const isAdmin = () => S.me?.role === 'admin';
 const isHelper = () => S.me?.role === 'helper';
 const POSITIONS = ['แม่บ้าน', 'พี่เลี้ยง', 'คนขับรถ', 'คนสวน', 'อื่นๆ'];
@@ -246,7 +249,8 @@ const EXP_CATS = ['อาหาร', 'ของใช้', 'บิลบ้า�
 const FORMS = {
   bill: { t: 'บิลประจำเดือน', f: [['name', 'ชื่อบิล เช่น ค่าไฟ ค่าน้ำ ค่าเน็ต', 'text', 1], ['amount', 'ยอดโดยประมาณ (บาท)', 'number'], ['due_day', 'ครบกำหนดทุกวันที่ (1-31)', 'number', 1]] },
   expense: { t: 'ค่าใช้จ่าย', f: [['title', 'จ่ายค่าอะไร', 'text', 1], ['amount', 'จำนวนเงิน (บาท)', 'number', 1], ['category', 'หมวด', 'select', 0, EXP_CATS], ['paid_by', 'ใครจ่าย', 'member'], ['date', 'วันที่', 'date'], ['split', 'หารกันไหม', 'select', 0, [['all', 'หารกันทุกคน (ไม่รวมเด็กและผู้ช่วย)'], ['none', 'ไม่ต้องหาร']]]], init: d => { d.date = d.date || today(); d.paid_by = d.paid_by || S.me?.id; d.split = d.split || 'all'; d.category = d.category || 'อื่นๆ'; } },
-  item: { t: 'ของใช้ในบ้าน', f: [['name', 'ชื่อของ เช่น ทิชชู่ น้ำยาล้างจาน', 'text', 1], ['qty', 'ตอนนี้มีอยู่กี่หน่วย', 'number'], ['unit', 'หน่วย เช่น แพ็ก ขวด ถุง', 'text'], ['days_per_unit', '1 หน่วยใช้ได้ประมาณกี่วัน', 'number']], init: d => { d.updated = today(); } },
+  item: { t: 'ของใช้ในบ้าน', f: [['name', 'ชื่อของ เช่น ทิชชู่ น้ำยาล้างจาน', 'text', 1], ['store', 'ซื้อที่ร้านไหน', 'store'], ['qty', 'ตอนนี้มีอยู่กี่หน่วย (ไม่ใส่ก็ได้)', 'number'], ['unit', 'หน่วย เช่น แพ็ก ขวด ถุง', 'text'], ['days_per_unit', '1 หน่วยใช้ได้ประมาณกี่วัน (ไม่ใส่ก็ได้)', 'number']], init: d => { d.updated = today(); } },
+  store: { t: 'ร้านประจำ', f: [['name', 'ชื่อร้าน เช่น Makro', 'text', 1], ['url', 'ลิงก์ร้าน', 'url'], ['note', 'หมายเหตุ เช่น สาขาที่สั่ง ค่าส่ง', 'text']] },
   shop: { t: 'ของต้องซื้อ', f: [['name', 'ต้องซื้ออะไร', 'text', 1], ['note', 'หมายเหตุ เช่น ยี่ห้อ จำนวน', 'text']], init: d => { d.done = false; d.by = S.me?.id; } },
   chore: { t: 'งานบ้าน', f: [['title', 'งานอะไร เช่น ทิ้งขยะ รดน้ำต้นไม้', 'text', 1], ['assignee', 'ใครรับผิดชอบ', 'member'], ['freq', 'ทำบ่อยแค่ไหน', 'select', 0, Object.entries(FREQ).map(([k, v]) => [k, v[1]])]], init: d => { d.freq = d.freq || 'weekly'; } },
   issue: { t: 'แจ้งเหตุในบ้าน', f: [['title', 'เกิดอะไรขึ้น เช่น หลอดไฟห้องน้ำเสีย', 'text', 1], ['place', 'ตรงไหน', 'text'], ['assignee', 'มอบให้ใครจัดการ', 'member'], ['note', 'รายละเอียดเพิ่มเติม', 'textarea']], init: d => { d.status = d.assignee ? 'doing' : 'open'; d.reported = today(); d.by = S.me?.id; } },
@@ -260,6 +264,7 @@ function field([k, label, type, req, opts], v) {
   const id = 'f_' + k; let input;
   if (type === 'select') input = `<select id="${id}" name="${k}">${opts.map(o => { const [val, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}"${String(v) === String(val) ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
   else if (type === 'member') input = `<select id="${id}" name="${k}"><option value="">— ไม่ระบุ —</option>${S.members.map(m => `<option value="${m.id}"${v === m.id ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`;
+  else if (type === 'store') input = `<select id="${id}" name="${k}"><option value="">— ไม่ระบุ —</option>${R('store').map(st => `<option value="${st.id}"${v === st.id ? ' selected' : ''}>${esc(st.data.name)}</option>`).join('')}</select>${R('store').length ? '' : '<p class="mut" style="margin-top:6px">ยังไม่มีร้านประจำ เพิ่มได้ที่ท้ายหน้าของใช้</p>'}`;
   else if (type === 'textarea') input = `<textarea id="${id}" name="${k}">${esc(v)}</textarea>`;
   else input = `<input id="${id}" name="${k}" type="${type === 'number' ? 'number' : type}" ${type === 'number' ? 'inputmode="decimal" step="any"' : ''} value="${esc(v)}"${req ? ' required' : ''}>`;
   return `<label for="${id}">${esc(label)}${req ? ' *' : ''}</label>${input}`;
@@ -423,7 +428,9 @@ function vStock() {
   ${shop.length ? shop.map(s => `<div class="card row"><button class="icon" data-a="shopToggle" data-id="${s.id}" aria-label="${s.data.done ? 'ยกเลิกซื้อแล้ว' : 'ซื้อแล้ว'}">${s.data.done ? '✓' : ''}</button><div class="grow"><p class="${s.data.done ? 'done' : 'b'}">${esc(s.data.name)}</p>${s.data.note ? `<p class="mut">${esc(s.data.note)}</p>` : ''}</div>${editBtn('shop', s.id)}</div>`).join('') : empty('ลิสต์ว่าง ไม่มีอะไรต้องซื้อ')}
   ${shop.some(s => s.data.done) ? '<button class="btn ghost sm" data-a="shopClear">ล้างรายการที่ซื้อแล้ว</button>' : ''}
   ${sec('ของใช้ในบ้าน', 'item')}
-  ${items.length ? items.map(i => { const d = itemDaysLeft(i), dpu = Number(i.data.days_per_unit) || 0, full = Math.max(1, (Number(i.data.qty) || 0) * dpu); return `<div class="card"><div class="row"><div class="grow"><p class="b">${esc(i.data.name)}</p><p class="mut">เหลือประมาณ ${itemQtyNow(i)} ${esc(i.data.unit || 'หน่วย')}${d !== null ? ` · ${d <= 0 ? 'หมดแล้ว' : 'ใช้ได้อีก ' + d + ' วัน'}` : ''}</p></div><button class="btn sm y" data-a="itemBuy" data-id="${i.id}">ซื้อเพิ่ม</button><button class="icon" data-a="itemUse" data-id="${i.id}" aria-label="ใช้ไป 1">−</button>${editBtn('item', i.id)}</div>${d !== null ? `<div class="bar"><i class="${d <= 3 ? 'r' : ''}" style="width:${Math.max(3, Math.min(100, Math.round(d / full * 100)))}%"></i></div>` : ''}</div>`; }).join('') : empty('เพิ่มของที่ใช้ประจำ แล้วฟีฟี่จะคำนวณให้ว่าเมื่อไหร่จะหมด')}`;
+  ${items.length ? items.map(i => { const d = itemDaysLeft(i), dpu = Number(i.data.days_per_unit) || 0, full = Math.max(1, (Number(i.data.qty) || 0) * dpu); return `<div class="card"><div class="row"><div class="grow"><p class="b">${esc(i.data.name)}</p><p class="mut">${[storeOf(i.data.store) ? '🏪 ' + esc(storeOf(i.data.store).data.name) : '', i.data.qty !== '' && i.data.qty != null ? `เหลือประมาณ ${itemQtyNow(i)} ${esc(i.data.unit || 'หน่วย')}` : '', d !== null ? (d <= 0 ? 'หมดแล้ว' : 'ใช้ได้อีก ' + d + ' วัน') : ''].filter(Boolean).join(' · ')}</p></div>${safeUrl(storeOf(i.data.store)?.data.url) ? `<a class="btn ghost sm" href="${esc(safeUrl(storeOf(i.data.store).data.url))}" target="_blank" rel="noopener">ร้าน</a>` : ''}<button class="btn sm y" data-a="itemBuy" data-id="${i.id}">ซื้อเพิ่ม</button><button class="icon" data-a="itemUse" data-id="${i.id}" aria-label="ใช้ไป 1">−</button>${editBtn('item', i.id)}</div>${d !== null ? `<div class="bar"><i class="${d <= 3 ? 'r' : ''}" style="width:${Math.max(3, Math.min(100, Math.round(d / full * 100)))}%"></i></div>` : ''}</div>`; }).join('') : empty('เพิ่มของที่ใช้ประจำ แล้วฟีฟี่จะคำนวณให้ว่าเมื่อไหร่จะหมด')}
+  ${sec('ร้านประจำ', 'store')}
+  ${R('store').length ? R('store').map(st => { const u = safeUrl(st.data.url); return `<div class="card row"><div class="grow"><p class="b">${esc(st.data.name)}</p><p class="mut">${R('item').filter(i => i.data.store === st.id).length} รายการ${st.data.note ? ' · ' + esc(st.data.note) : ''}</p></div>${u ? `<a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">เปิดร้าน</a>` : ''}${editBtn('store', st.id)}</div>`; }).join('') : empty('เพิ่มร้านที่สั่งของประจำ เช่น Makro พร้อมลิงก์ร้าน')}`;
 }
 
 function vChores() {
