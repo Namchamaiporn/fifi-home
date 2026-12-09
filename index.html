@@ -150,6 +150,7 @@ function fifi(size = 64, mood = 'happy', theme = CUR_THEME) {
 
 /* ============ state & connection ============ */
 let sb = null, started = false, rtTimer = null;
+const RECOVERING = /type=recovery/.test(location.hash);
 const S = { uid: null, email: '', hid: null, hh: null, me: null, members: [], recs: [], tab: 'home', sub: null, choreMine: false };
 
 const CFG = { url: 'https://gznntexjodxxzrhmhpas.supabase.co', key: 'sb_publishable_NtpN3VCRmsXwFjL4zABKmw_ZttHhPv2' };
@@ -183,6 +184,7 @@ async function start(session) {
   if (!data.length) return renderOnboard();
   S.hid = data[0].household_id;
   await loadAll(); subscribe(); render();
+  if (RECOVERING) { history.replaceState(null, '', location.pathname); setTimeout(() => { ACT.changePw(); toast('ตั้งรหัสผ่านใหม่ได้เลย'); }, 300); }
 }
 
 async function kickedOut() {
@@ -373,9 +375,17 @@ function renderLogin(mode = 'in') {
   <label for="pw">รหัสผ่าน (อย่างน้อย 6 ตัว)</label><input id="pw" name="password" type="password" minlength="6" autocomplete="${up ? 'new-password' : 'current-password'}" autocapitalize="none" autocorrect="off" required>
   ${up ? '<label for="pw2">พิมพ์รหัสผ่านอีกครั้ง</label><input id="pw2" name="password2" type="password" minlength="6" autocomplete="new-password" autocapitalize="none" autocorrect="off" required>' : ''}
   <label style="display:flex;align-items:center;gap:8px;font-weight:400;color:var(--ink)"><input type="checkbox" id="showPw" style="width:auto"> แสดงรหัสผ่าน</label>
-  <button class="btn wide" style="margin-top:16px" type="submit">${up ? 'สมัครและเข้าบ้าน' : 'เข้าบ้าน'}</button></form>
+  <button class="btn wide" style="margin-top:16px" type="submit">${up ? 'สมัครและเข้าบ้าน' : 'เข้าบ้าน'}</button>
+  ${up ? '' : '<button type="button" class="btn ghost sm wide" style="margin-top:8px" id="forgotPw">ลืมรหัสผ่าน?</button>'}</form>
 </div>`);
   $('#mIn').onclick = () => renderLogin('in');
+  $('#forgotPw')?.addEventListener('click', async () => {
+    const email = (prompt('ใส่อีเมลที่ใช้สมัคร ฟีฟี่จะส่งลิงก์ตั้งรหัสผ่านใหม่ไปให้', $('#em').value || '') || '').trim().toLowerCase();
+    if (!email) return;
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    if (error) return toast('ส่งไม่สำเร็จ ลองใหม่อีกครั้งในอีกสักครู่');
+    renderMsg('เช็กอีเมลได้เลย', 'ฟีฟี่ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่ ' + email + ' แล้ว กดลิงก์ในอีเมล ตั้งรหัสใหม่ แล้วกลับมาเข้าสู่ระบบในแอป ถ้าไม่เห็นอีเมล ลองดูใน Spam หรือให้ผู้ดูแลบ้านตั้งรหัสชั่วคราวให้');
+  });
   $('#mUp').onclick = () => renderLogin('up');
   $('#showPw').onchange = e => document.querySelectorAll('#pw,#pw2').forEach(i => i.type = e.target.checked ? 'text' : 'password');
   $('#loginForm').addEventListener('submit', async e => {
@@ -557,13 +567,21 @@ function vSettings() {
 function openMemberForm(id) {
   const m = id ? S.members.find(x => x.id === id) : null;
   const roles = [['member', 'สมาชิก (ร่วมหาร)'], ['child', 'เด็ก'], ['helper', 'ผู้ช่วยในบ้าน'], ['admin', 'ผู้ดูแลบ้าน']];
-  openDialog(`<h2 style="margin-top:0">${m ? 'แก้ไขสมาชิก' : 'เพิ่มสมาชิกที่ไม่มีบัญชี'}</h2>${field(['name', 'ชื่อเล่น', 'text', 1], m?.name || '')}${field(['role', 'บทบาท', 'select', 0, roles], m?.role || 'child')}<div id="posWrap">${field(['position', 'ตำแหน่ง', 'select', 0, POSITIONS], m?.position || 'แม่บ้าน')}<p class="mut" style="margin-top:6px">ผู้ช่วยในบ้านเห็นแค่งานบ้าน ของใช้ แจ้งเหตุ นัดหมาย และเบอร์ติดต่อ ไม่เห็นเรื่องเงินและคลังข้อมูลบ้าน</p></div>
+  openDialog(`<h2 style="margin-top:0">${m ? 'แก้ไขสมาชิก' : 'เพิ่มสมาชิกที่ไม่มีบัญชี'}</h2>${field(['name', 'ชื่อเล่น', 'text', 1], m?.name || '')}${field(['role', 'บทบาท', 'select', 0, roles], m?.role || 'child')}${m && m.user_id && m.user_id !== S.uid ? field(['temp_pw', 'ตั้งรหัสผ่านชั่วคราวให้ (กรณีลืมรหัส ไม่ใส่ก็ได้)', 'text'], '') : ''}<div id="posWrap">${field(['position', 'ตำแหน่ง', 'select', 0, POSITIONS], m?.position || 'แม่บ้าน')}<p class="mut" style="margin-top:6px">ผู้ช่วยในบ้านเห็นแค่งานบ้าน ของใช้ แจ้งเหตุ นัดหมาย และเบอร์ติดต่อ ไม่เห็นเรื่องเงินและคลังข้อมูลบ้าน</p></div>
   <div class="row" style="margin-top:18px">${m && m.user_id !== S.uid ? '<button class="btn red" type="submit" value="del">ลบ</button>' : ''}<span class="grow"></span><button class="btn ghost" type="button" data-close>ยกเลิก</button><button class="btn" type="submit" value="save">บันทึก</button></div>`, async (fd, sub) => {
     let error;
     if (sub?.value === 'del') { if (!confirm('ลบสมาชิกคนนี้ออกจากบ้านใช่ไหม\nบัญชีของเขาจะถูกปิด และรหัสเชิญจะเปลี่ยนใหม่ ลิงก์เชิญเก่าจะใช้ไม่ได้')) return false; ({ error } = await sb.rpc('remove_member', { p_member: id })); if (!error) toast('ลบแล้ว และเปลี่ยนรหัสเชิญใหม่ให้แล้ว'); }
     else {
       const row = { name: fd.get('name').trim(), role: fd.get('role'), position: fd.get('role') === 'helper' ? fd.get('position') : null };
-      if (m) ({ error } = await sb.from('members').update(row).eq('id', id));
+      if (m) {
+        const tp = (fd.get('temp_pw') || '').trim();
+        if (tp && tp.length < 6) { toast('รหัสชั่วคราวต้องมีอย่างน้อย 6 ตัว'); return false; }
+        ({ error } = await sb.from('members').update(row).eq('id', id));
+        if (!error && tp) {
+          ({ error } = await sb.rpc('admin_set_password', { p_member: id, p_password: tp }));
+          if (!error) alert(`ตั้งรหัสชั่วคราวให้ ${row.name} แล้ว\nรหัส: ${tp}\nบอกให้เขาเข้าสู่ระบบ แล้วไปเปลี่ยนรหัสผ่านเองที่ เพิ่มเติม › ตั้งค่า`);
+        }
+      }
       else ({ error } = await sb.from('members').insert({ household_id: S.hid, ...row }));
     }
     if (error) { toast(error.message); return false; }
