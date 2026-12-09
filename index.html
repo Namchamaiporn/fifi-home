@@ -129,7 +129,7 @@ async function boot() {
   sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true } });
   sb.auth.onAuthStateChange((ev, ses) => {
     if (ev === 'SIGNED_IN' && ses && !started) start(ses);
-    if (ev === 'SIGNED_OUT') location.reload();
+    if (ev === 'SIGNED_OUT' && S.hh) location.reload();
   });
   const { data: { session } } = await sb.auth.getSession();
   if (session) start(session); else renderLogin();
@@ -145,15 +145,25 @@ async function start(session) {
   await loadAll(); subscribe(); render();
 }
 
+async function kickedOut() {
+  S.hh = null; await sb.auth.signOut().catch(() => {});
+  sessionStorage.clear();
+  renderMsg('คุณไม่ได้อยู่ในบ้านนี้แล้ว', 'ผู้ดูแลบ้านนำบัญชีนี้ออกแล้ว ถ้าคิดว่าเป็นความผิดพลาด ให้ติดต่อผู้ดูแลบ้าน');
+}
 async function loadAll() {
   const [h, m, r] = await Promise.all([
     sb.from('households').select('*').eq('id', S.hid).single(),
     sb.from('members').select('*').eq('household_id', S.hid).order('created_at'),
     sb.from('records').select('*').eq('household_id', S.hid).order('created_at', { ascending: false })
   ]);
-  if (h.error || m.error || r.error) { toast('โหลดข้อมูลไม่สำเร็จ'); return; }
+  if (h.error || m.error || r.error) {
+    const { data: mine } = await sb.from('members').select('id').eq('user_id', S.uid).limit(1);
+    if (mine && !mine.length) return kickedOut();
+    toast('โหลดข้อมูลไม่สำเร็จ'); return;
+  }
   S.hh = h.data; S.members = m.data; S.recs = r.data;
   S.me = S.members.find(x => x.user_id === S.uid) || null;
+  if (!S.me) return kickedOut();
 }
 
 function subscribe() {
@@ -477,7 +487,7 @@ function vPeople() {
   return `<h2>สมาชิกในบ้าน${isAdmin() ? '<button class="btn ghost sm" data-a="memberNew">+ เพิ่มคนไม่มีบัญชี</button>' : ''}</h2>
   ${S.members.map(m => `<div class="card row"><div class="grow"><p class="b">${esc(m.name)}${m.user_id === S.uid ? ' (ฉัน)' : ''}</p><p class="mut">${esc(roleLabel(m))}${m.user_id ? '' : ' · ไม่มีบัญชี'}</p></div>${isAdmin() ? `<button class="icon" data-a="memberEdit" data-id="${m.id}" aria-label="แก้ไขสมาชิก">✎</button>` : ''}</div>`).join('')}
   ${isHelper() ? '' : `<div class="card" style="background:#FFFCEB;border-color:#F3DC7A"><p class="b">ชวนคนในบ้านมาใช้ด้วยกัน</p><p class="mut" style="margin:4px 0 10px">ส่งลิงก์นี้ให้คนในบ้าน กดแล้วสมัครด้วยอีเมลก็เข้าบ้านได้เลย · รหัสเชิญ <b>${esc(S.hh.invite_code)}</b></p>
-  <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-a="inviteLine">ส่งทาง LINE</button><button class="btn ghost sm" data-a="inviteCopy">คัดลอกลิงก์</button>${navigator.share ? '<button class="btn ghost sm" data-a="inviteShare">แชร์</button>' : ''}</div></div>
+  <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-a="inviteLine">ส่งทาง LINE</button>${isAdmin() ? '<button class="btn ghost sm" data-a="rotateCodes">เปลี่ยนรหัสเชิญ</button>' : ''}<button class="btn ghost sm" data-a="inviteCopy">คัดลอกลิงก์</button>${navigator.share ? '<button class="btn ghost sm" data-a="inviteShare">แชร์</button>' : ''}</div></div>
   ${isAdmin() && S.hh.helper_code ? `<div class="card" style="background:#EAF7EC"><p class="b">ชวนผู้ช่วยในบ้าน</p><p class="mut" style="margin:4px 0 10px">สำหรับแม่บ้าน พี่เลี้ยง คนขับรถ เข้าแล้วเป็นผู้ช่วยในบ้านทันที เห็นแค่งาน ของใช้ แจ้งเหตุ และนัดหมาย · รหัส <b>${esc(S.hh.helper_code)}</b></p>
   <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-a="inviteLine" data-h="1">ส่งทาง LINE</button><button class="btn ghost sm" data-a="inviteCopy" data-h="1">คัดลอกลิงก์</button></div></div>` : ''}`}
   ${sec('เบอร์ติดต่อ แม่บ้าน ช่าง ฯลฯ', 'contact')}
@@ -493,6 +503,7 @@ function vVault() {
 function vSettings() {
   return `<h2>ตั้งค่า</h2><div class="card stack"><p>เข้าใช้ด้วย <b>${esc(S.email)}</b></p>
   <button class="btn ghost wide" data-a="rename">เปลี่ยนชื่อเล่นของฉัน</button>
+  <button class="btn ghost wide" data-a="changePw">เปลี่ยนรหัสผ่าน</button>
   ${isAdmin() ? '<button class="btn ghost wide" data-a="hhRename">เปลี่ยนชื่อบ้าน</button>' : ''}
   <button class="btn red wide" data-a="signout">ออกจากระบบ</button></div>
   <p class="mut" style="text-align:center;margin-top:16px">Fifi Home · แสงเล็กๆ ที่ทำให้บ้านไม่วุ่น</p>`;
@@ -504,7 +515,7 @@ function openMemberForm(id) {
   openDialog(`<h2 style="margin-top:0">${m ? 'แก้ไขสมาชิก' : 'เพิ่มสมาชิกที่ไม่มีบัญชี'}</h2>${field(['name', 'ชื่อเล่น', 'text', 1], m?.name || '')}${field(['role', 'บทบาท', 'select', 0, roles], m?.role || 'child')}<div id="posWrap">${field(['position', 'ตำแหน่ง', 'select', 0, POSITIONS], m?.position || 'แม่บ้าน')}<p class="mut" style="margin-top:6px">ผู้ช่วยในบ้านเห็นแค่งานบ้าน ของใช้ แจ้งเหตุ นัดหมาย และเบอร์ติดต่อ ไม่เห็นเรื่องเงินและคลังข้อมูลบ้าน</p></div>
   <div class="row" style="margin-top:18px">${m && m.user_id !== S.uid ? '<button class="btn red" type="submit" value="del">ลบ</button>' : ''}<span class="grow"></span><button class="btn ghost" type="button" data-close>ยกเลิก</button><button class="btn" type="submit" value="save">บันทึก</button></div>`, async (fd, sub) => {
     let error;
-    if (sub?.value === 'del') { if (!confirm('ลบสมาชิกคนนี้ออกจากบ้านใช่ไหม')) return false; ({ error } = await sb.from('members').delete().eq('id', id)); }
+    if (sub?.value === 'del') { if (!confirm('ลบสมาชิกคนนี้ออกจากบ้านใช่ไหม\nบัญชีของเขาจะถูกปิด และรหัสเชิญจะเปลี่ยนใหม่ ลิงก์เชิญเก่าจะใช้ไม่ได้')) return false; ({ error } = await sb.rpc('remove_member', { p_member: id })); if (!error) toast('ลบแล้ว และเปลี่ยนรหัสเชิญใหม่ให้แล้ว'); }
     else {
       const row = { name: fd.get('name').trim(), role: fd.get('role'), position: fd.get('role') === 'helper' ? fd.get('position') : null };
       if (m) ({ error } = await sb.from('members').update(row).eq('id', id));
@@ -569,6 +580,20 @@ const ACT = {
   inviteLine: d => { const h = d.h === '1'; const t = h ? `ลิงก์เข้าแอป Fifi Home ของบ้าน${S.hh.name} สำหรับผู้ช่วยในบ้าน 🪲\nกดลิงก์ สมัครด้วยอีเมล แล้วเลือกตำแหน่งได้เลย\n${inviteLink(true)}` : `มาใช้แอป Fifi Home ดูแลบ้าน${S.hh.name}ด้วยกันนะ 🪲✨\n${inviteLink()}`; location.href = 'https://line.me/R/msg/text/?' + encodeURIComponent(t); },
   async inviteCopy(d) { const l = inviteLink(d.h === '1'); try { await navigator.clipboard.writeText(l); toast('คัดลอกลิงก์แล้ว'); } catch { prompt('คัดลอกลิงก์นี้', l); } },
   inviteShare: () => navigator.share({ title: 'Fifi Home', text: `มาใช้แอป Fifi Home ดูแลบ้าน${S.hh.name}ด้วยกันนะ`, url: inviteLink() }).catch(() => {}),
+  async rotateCodes() { if (!confirm('เปลี่ยนรหัสเชิญทั้งของคนในบ้านและผู้ช่วยในบ้านใช่ไหม\nลิงก์เชิญเก่าจะใช้ไม่ได้ทันที คนที่อยู่ในบ้านแล้วไม่กระทบ')) return; const { error } = await sb.rpc('rotate_invite_codes', { p_household: S.hid }); if (error) return toast(error.message); await refresh(); toast('เปลี่ยนรหัสเชิญแล้ว'); },
+  changePw() {
+    openDialog(`<h2 style="margin-top:0">เปลี่ยนรหัสผ่าน</h2><p class="mut">ใช้กับอีเมล ${esc(S.email)}</p>
+      <label for="np1">รหัสผ่านใหม่ (อย่างน้อย 6 ตัว)</label><input id="np1" name="p1" type="password" minlength="6" autocomplete="new-password" autocapitalize="none" autocorrect="off" required>
+      <label for="np2">พิมพ์รหัสผ่านใหม่อีกครั้ง</label><input id="np2" name="p2" type="password" minlength="6" autocomplete="new-password" autocapitalize="none" autocorrect="off" required>
+      <label style="display:flex;align-items:center;gap:8px;font-weight:400;color:var(--ink)"><input type="checkbox" id="npShow" style="width:auto"> แสดงรหัสผ่าน</label>
+      <div class="row" style="margin-top:18px"><span class="grow"></span><button class="btn ghost" type="button" data-close>ยกเลิก</button><button class="btn" type="submit">บันทึก</button></div>`, async fd => {
+      if (fd.get('p1') !== fd.get('p2')) { toast('รหัสผ่านสองช่องไม่ตรงกัน'); return false; }
+      const { error } = await sb.auth.updateUser({ password: fd.get('p1') });
+      if (error) { toast(/same/i.test(error.message) ? 'รหัสใหม่ต้องไม่ซ้ำกับรหัสเดิม' : 'เปลี่ยนไม่สำเร็จ: ' + error.message); return false; }
+      toast('เปลี่ยนรหัสผ่านแล้ว ✨ ครั้งหน้าใช้รหัสใหม่เข้าสู่ระบบ');
+    });
+    $('#npShow').onchange = e => document.querySelectorAll('#np1,#np2').forEach(i => i.type = e.target.checked ? 'text' : 'password');
+  },
   async rename() { const v = prompt('ชื่อเล่นใหม่', S.me?.name || ''); if (!v) return; const { error } = await sb.rpc('rename_me', { p_household: S.hid, p_name: v.trim() }); if (error) return toast(error.message); await refresh(); },
   async hhRename() { const v = prompt('ชื่อบ้านใหม่', S.hh.name); if (!v) return; const { error } = await sb.from('households').update({ name: v.trim() }).eq('id', S.hid); if (error) return toast(error.message); await refresh(); },
   async signout() { if (confirm('ออกจากระบบใช่ไหม')) await sb.auth.signOut(); }
