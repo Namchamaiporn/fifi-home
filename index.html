@@ -70,6 +70,18 @@ details summary::-webkit-details-marker{display:none}
 .seg{display:flex;gap:6px;margin-bottom:10px}
 .empty{text-align:center;color:var(--mut);padding:14px;font-size:14px}
 a{color:var(--gd)}
+body[data-theme=christmas]{--g:#C62828;--gd:#9E1B1B;--y:#F4C542;--yl:#FDECC8;--gl:#FDECEC;--bg:#FFFBF7;--line:#F2D0D0}
+body[data-theme=newyear]{--g:#1F3A68;--gd:#172C50;--y:#E8B931;--yl:#FBF0C9;--gl:#E8EEF8;--bg:#FBFAF5;--line:#D6DEEC}
+body[data-theme=songkran]{--g:#0B7A9C;--gd:#08607A;--y:#FFB3C8;--yl:#FFE3EC;--gl:#E3F4FA;--bg:#F7FCFE;--line:#CDE9F2}
+body[data-theme=summer]{--g:#D9480F;--gd:#A8380B;--y:#7FD8E6;--yl:#D9F5FA;--gl:#FFF0E6;--bg:#FFFCF7;--line:#FADCC8}
+body[data-theme=christmas] .app{background-image:radial-gradient(#F2D0D0 1.5px,transparent 1.5px);background-size:26px 26px}
+body[data-theme=newyear] .app{background-image:radial-gradient(#EFD98A 1.5px,transparent 1.5px);background-size:30px 30px}
+body[data-theme=songkran] .app{background-image:radial-gradient(#BFE3EF 2px,transparent 2px);background-size:24px 24px}
+body[data-theme=summer] .app{background-image:radial-gradient(#FBD3B8 1.5px,transparent 1.5px);background-size:28px 28px}
+.themes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.theme{font:inherit;text-align:left;background:#fff;border:2px solid var(--line);border-radius:18px;padding:12px;cursor:pointer;color:inherit}
+.theme.on{border-color:var(--g);box-shadow:0 0 0 2px var(--g) inset}
+.sw{display:flex;gap:4px;margin-top:6px}.sw i{width:22px;height:22px;border-radius:999px;display:block;border:1px solid rgba(0,0,0,.08)}
 a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 </style>
 </head>
@@ -94,6 +106,34 @@ const thDate = s => s ? toDate(s).toLocaleDateString('th-TH', { day: 'numeric', 
 const inDays = d => d < 0 ? `เลยมา ${-d} วัน` : d === 0 ? 'วันนี้' : d === 1 ? 'พรุ่งนี้' : `อีก ${d} วัน`;
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
 
+const THEMES = {
+  default: { name: 'ฟีฟี่ปกติ', hi: '', sw: ['#2E8B3D', '#FFD84D', '#EAF7EC'] },
+  christmas: { name: 'คริสต์มาส', hi: 'Merry Christmas 🎄', sw: ['#C62828', '#F4C542', '#FDECEC'] },
+  newyear: { name: 'ปีใหม่', hi: 'สวัสดีปีใหม่ ✨', sw: ['#1F3A68', '#E8B931', '#E8EEF8'] },
+  songkran: { name: 'สงกรานต์', hi: 'สุขสันต์วันสงกรานต์ 💦', sw: ['#0B7A9C', '#FFB3C8', '#E3F4FA'] },
+  summer: { name: 'Summer', hi: 'Summer vibes ☀️', sw: ['#D9480F', '#7FD8E6', '#FFF0E6'] }
+};
+function autoTheme(d = new Date()) {
+  const m = d.getMonth() + 1, day = d.getDate();
+  if (m === 12 && day >= 15 && day <= 26) return 'christmas';
+  if ((m === 12 && day >= 27) || (m === 1 && day <= 5)) return 'newyear';
+  if (m === 4 && day >= 10 && day <= 17) return 'songkran';
+  if (m >= 3 && m <= 5) return 'summer';
+  return 'default';
+}
+let CUR_THEME = 'default';
+function applyTheme() {
+  const t = S.hh?.theme || 'default';
+  CUR_THEME = t === 'auto' ? autoTheme() : (THEMES[t] ? t : 'default');
+  document.body.dataset.theme = CUR_THEME;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).getPropertyValue('--g').trim() || '#2E8B3D');
+}
+const ACCESSORY = {
+  christmas: '<path d="M33 30 Q58 -4 88 25 L84 30 Z" fill="#C62828" stroke="#2E8B3D" stroke-width="2.5"/><path d="M30 31 Q60 20 91 28" stroke="#fff" stroke-width="7" fill="none"/><path d="M30 31 Q60 20 91 28" stroke="#2E8B3D" stroke-width="1.5" fill="none" opacity=".4"/><circle cx="90" cy="22" r="6" fill="#fff" stroke="#2E8B3D" stroke-width="2"/>',
+  newyear: '<path d="M47 22 L60 -4 L73 22 Z" fill="#E8B931" stroke="#2E8B3D" stroke-width="2.5" stroke-linejoin="round"/><path d="M52 13 L68 13 M55 6 L65 6" stroke="#1F3A68" stroke-width="2.5"/><circle cx="60" cy="-5" r="4" fill="#FF8FB1" stroke="#2E8B3D" stroke-width="2"/><path d="M96 20 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 z" fill="#E8B931"/>',
+  songkran: '<g transform="translate(84 22)"><circle cx="0" cy="-7" r="6" fill="#FFB3C8" stroke="#2E8B3D" stroke-width="1.5"/><circle cx="7" cy="0" r="6" fill="#FFB3C8" stroke="#2E8B3D" stroke-width="1.5"/><circle cx="0" cy="7" r="6" fill="#FFB3C8" stroke="#2E8B3D" stroke-width="1.5"/><circle cx="-7" cy="0" r="6" fill="#FFB3C8" stroke="#2E8B3D" stroke-width="1.5"/><circle cx="0" cy="0" r="4" fill="#FFD84D"/></g><path d="M18 60 q-4 7 0 9 q4 -2 0 -9z M104 74 q-4 7 0 9 q4 -2 0 -9z" fill="#7FD3EB" stroke="#0B7A9C" stroke-width="1.2"/>',
+  summer: '<rect x="38" y="39" width="19" height="13" rx="6" fill="#1F2933"/><rect x="63" y="39" width="19" height="13" rx="6" fill="#1F2933"/><path d="M57 44 H63" stroke="#1F2933" stroke-width="3"/><path d="M42 42 l5 0" stroke="#fff" stroke-width="2" opacity=".7"/>'
+};
 function fifi(size = 64, mood = 'happy') {
   const glow = mood === 'sleepy'
     ? '<circle cx="60" cy="100" r="22" fill="#FFF3B0" stroke="none" opacity=".45"/>'
@@ -105,7 +145,7 @@ function fifi(size = 64, mood = 'happy') {
     sleepy: '<path d="M43 48 Q49 53 55 48"/><path d="M65 48 Q71 53 77 48"/><path d="M55 61 Q60 64 65 61"/>',
     party: '<path d="M43 48 Q49 41 55 48"/><path d="M65 48 Q71 41 77 48"/><path d="M50 57 Q60 72 70 57 Z" fill="#FFC9C9"/>'
   }[mood];
-  return `<svg width="${size}" height="${Math.round(size * 130 / 120)}" viewBox="0 0 120 130" fill="none" stroke="#2E8B3D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glow}<path d="M50 84 C30 74 18 86 24 98 C30 106 44 100 54 92" fill="#EAF7EC"/><path d="M70 84 C90 74 102 86 96 98 C90 106 76 100 66 92" fill="#EAF7EC"/><ellipse cx="60" cy="100" rx="15" ry="17" fill="${tail}"/><path d="M47 94 Q60 100 73 94"/><path d="M50 22 C47 12 42 8 36 7"/><path d="M70 22 C73 12 78 8 84 7"/><circle cx="35" cy="7" r="3" fill="#2E8B3D"/><circle cx="85" cy="7" r="3" fill="#2E8B3D"/><circle cx="60" cy="50" r="32" fill="#fff"/>${face}</svg>`;
+  return `<svg width="${size}" height="${Math.round(size * 140 / 120)}" viewBox="0 -10 120 140" fill="none" stroke="#2E8B3D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glow}<path d="M50 84 C30 74 18 86 24 98 C30 106 44 100 54 92" fill="#EAF7EC"/><path d="M70 84 C90 74 102 86 96 98 C90 106 76 100 66 92" fill="#EAF7EC"/><ellipse cx="60" cy="100" rx="15" ry="17" fill="${tail}"/><path d="M47 94 Q60 100 73 94"/><path d="M50 22 C47 12 42 8 36 7"/><path d="M70 22 C73 12 78 8 84 7"/><circle cx="35" cy="7" r="3" fill="#2E8B3D"/><circle cx="85" cy="7" r="3" fill="#2E8B3D"/><circle cx="60" cy="50" r="32" fill="#fff"/>${face}${ACCESSORY[CUR_THEME] || ''}</svg>`;
 }
 
 /* ============ state & connection ============ */
@@ -171,6 +211,7 @@ function subscribe() {
   sb.channel('hh-' + S.hid)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'records', filter: 'household_id=eq.' + S.hid }, again)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'members', filter: 'household_id=eq.' + S.hid }, again)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'households', filter: 'id=eq.' + S.hid }, again)
     .subscribe();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); });
 }
@@ -390,6 +431,7 @@ const TABS = [['home', '🏠', 'หน้าแรก'], ['money', '💰', 'เ�
 
 function render() {
   if (!S.hh) return;
+  applyTheme();
   const views = { home: vHome, money: vMoney, stock: vStock, chores: vChores, more: vMore };
   const tabs = isHelper() ? TABS.filter(t => t[0] !== 'money') : TABS;
   if (!tabs.some(t => t[0] === S.tab)) S.tab = 'home';
@@ -405,7 +447,7 @@ const empty = t => `<div class="empty">${t}</div>`;
 function vHome() {
   const al = alerts();
   const mood = !al.length ? 'sleepy' : al.some(a => a.lv === 'r') ? 'alert' : 'happy';
-  const msg = !al.length ? 'บ้านเรียบร้อยดี ฟีฟี่ขอพักแป๊บนึงน้า ✨' : `ฟีฟี่ส่องเจอ ${al.length} เรื่องในบ้าน`;
+  const msg = (THEMES[CUR_THEME].hi ? THEMES[CUR_THEME].hi + ' · ' : '') + (!al.length ? 'บ้านเรียบร้อยดี ฟีฟี่ขอพักแป๊บนึงน้า ✨' : `ฟีฟี่ส่องเจอ ${al.length} เรื่องในบ้าน`);
   return `<div class="hero">${fifi(76, mood)}<div><p class="b">${msg}</p><p class="mut">${new Date().toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div></div>
   <div class="quick"${isHelper() ? ' style="grid-template-columns:repeat(2,minmax(0,1fr))"' : ''}><button class="btn" data-a="new" data-k="issue">🔧 แจ้งเหตุ</button><button class="btn y" data-a="new" data-k="shop">🛒 ของต้องซื้อ</button>${isHelper() ? '' : '<button class="btn ghost" data-a="new" data-k="expense">💸 จดค่าใช้จ่าย</button>'}</div>
   <h2>ฟีฟี่ส่องให้แล้ว</h2>
@@ -506,6 +548,9 @@ function vSettings() {
   <button class="btn ghost wide" data-a="changePw">เปลี่ยนรหัสผ่าน</button>
   ${isAdmin() ? '<button class="btn ghost wide" data-a="hhRename">เปลี่ยนชื่อบ้าน</button>' : ''}
   <button class="btn red wide" data-a="signout">ออกจากระบบ</button></div>
+  ${isAdmin() ? `<h2>ธีมของบ้าน</h2><p class="mut" style="margin-bottom:10px">ผู้ดูแลบ้านเลือกได้ ทุกคนในบ้านจะเห็นธีมเดียวกัน</p><div class="themes">
+    ${[['auto', 'อัตโนมัติตามวันสำคัญ', ['#2E8B3D', '#C62828', '#0B7A9C']], ...Object.entries(THEMES).map(([k, v]) => [k, v.name, v.sw])].map(([k, n, sw]) => `<button class="theme ${(S.hh.theme || 'default') === k ? 'on' : ''}" data-a="setTheme" data-v="${k}"><p class="b">${esc(n)}</p><div class="sw">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</div>${k === 'auto' ? '<p class="mut" style="margin-top:4px">คริสต์มาส ปีใหม่ สงกรานต์ Summer เปลี่ยนเองตามวัน</p>' : ''}</button>`).join('')}
+  </div>` : ''}
   <p class="mut" style="text-align:center;margin-top:16px">Fifi Home · แสงเล็กๆ ที่ทำให้บ้านไม่วุ่น</p>`;
 }
 
@@ -594,6 +639,7 @@ const ACT = {
     });
     $('#npShow').onchange = e => document.querySelectorAll('#np1,#np2').forEach(i => i.type = e.target.checked ? 'text' : 'password');
   },
+  async setTheme(d) { const { error } = await sb.from('households').update({ theme: d.v }).eq('id', S.hid); if (error) return toast('เปลี่ยนธีมไม่สำเร็จ: ' + error.message); await refresh(); toast('เปลี่ยนธีมแล้ว ✨'); },
   async rename() { const v = prompt('ชื่อเล่นใหม่', S.me?.name || ''); if (!v) return; const { error } = await sb.rpc('rename_me', { p_household: S.hid, p_name: v.trim() }); if (error) return toast(error.message); await refresh(); },
   async hhRename() { const v = prompt('ชื่อบ้านใหม่', S.hh.name); if (!v) return; const { error } = await sb.from('households').update({ name: v.trim() }).eq('id', S.hid); if (error) return toast(error.message); await refresh(); },
   async signout() { if (confirm('ออกจากระบบใช่ไหม')) await sb.auth.signOut(); }
